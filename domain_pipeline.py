@@ -58,17 +58,17 @@ def fetch_text(repo,dest):
         exts=CODE_EXT.get(DOMAIN,('.py','.java','.c','.h','.cpp','.go','.rs'))
         with tarfile.open(path,'r:gz') as tf:
             for m in tf.getmembers():
-                if not m.isfile() or not m.name.lower().endswith(exts) or m.size>600_000:continue
-                # skip test/data/vendor dirs (mostly noise)
+                if not m.isfile() or not m.name.lower().endswith(exts) or m.size>900_000:continue
+                # skip only obvious non-source dirs (vendor/generated); keep main source
                 low=m.name.lower()
-                if any(x in low for x in ('/test','/tests/','/vendor/','/node_modules/','/doc/','/docs/')):continue
+                if any(x in low for x in ('/vendor/','/node_modules/','/__pycache__/','/.git/')):continue
                 data=tf.extractfile(m).read()
                 try:t=data.decode('utf-8')
                 except:continue
                 if len(t)<80:continue
-                # drop files that are mostly links/markdown
-                if t.lstrip().startswith(('#','[!','<!DOCTYPE')):continue
-                if t.count('http')>3:continue
+                # keep source files; drop only obvious markdown/doc content
+                if m.name.lower().endswith(('.md','.rst','.txt')):continue
+                if t.count('http')>5:continue
                 out.append(t)
         os.remove(path)
     except Exception as e:
@@ -102,7 +102,7 @@ def main():
     V=len(vocab)
     print(f'[domain] char vocab: {V} chars',flush=True)
     class Expert(nn.Module):
-        def __init__(s,V,d=128,h=128):
+        def __init__(s,V,d=256,h=256):
             super().__init__();s.emb=nn.Embedding(V,d);s.lstm=nn.LSTM(d,h,batch_first=True);s.head=nn.Linear(h,V)
         def forward(s,x,st=None):
             e=s.emb(x);o,st=s.lstm(e,st);return s.head(o),st
@@ -116,7 +116,7 @@ def main():
         opt.zero_grad();o,_=M(x);loss=crit(o.reshape(-1,len(vocab)),y.reshape(-1));loss.backward();opt.step()
         if st%500==0 or st==STEPS-1:
             print(f'  step {st}: loss={loss.item():.3f} t={time.time()-t0:.0f}s',flush=True)
-    torch.save({'state':M.state_dict(),'vocab':vocab,'d':128,'h':128,'domain':DOMAIN},f'{DOMAIN}_expert.pt')
+    torch.save({'state':M.state_dict(),'vocab':vocab,'d':256,'h':256,'domain':DOMAIN},f'{DOMAIN}_expert.pt')
     print(f'[domain] saved {DOMAIN}_expert.pt {os.path.getsize(DOMAIN+"_expert.pt")/1e6:.1f}MB',flush=True)
 
 if __name__=='__main__':main()
