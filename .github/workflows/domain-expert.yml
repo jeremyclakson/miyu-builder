@@ -1,0 +1,45 @@
+name: Train Domain Expert
+
+on:
+  workflow_dispatch:
+    inputs:
+      domain:
+        description: 'Domain (python/java/c/algorithms/web/systems/data/ai/security/games)'
+        required: true
+        default: 'python'
+      max_mb:
+        description: 'Max corpus MB to fetch'
+        required: false
+        default: '200'
+      steps:
+        description: 'Training steps'
+        required: false
+        default: '2000'
+
+jobs:
+  domain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install jieba
+      - name: Fetch domain data + train expert
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN || github.token }}
+          MAX_MB: ${{ github.event.inputs.max_mb }}
+          STEPS: ${{ github.event.inputs.steps }}
+        run: |
+          python domain_pipeline.py "${{ github.event.inputs.domain }}"
+      - name: Upload domain expert
+        uses: actions/upload-artifact@v4
+        with:
+          name: expert-${{ github.event.inputs.domain }}
+          path: '${{ github.event.inputs.domain }}_expert.pt'
+          if-no-files-found: error
