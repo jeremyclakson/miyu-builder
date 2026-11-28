@@ -31,6 +31,8 @@ QUERIES={
  'ai':['machine learning deep learning in:name,description stars:>500'],
  'security':['security cryptography in:name,description stars:>500'],
  'games':['game engine in:name,description stars:>500'],
+ 'rust':['language:Rust stars:>500'],
+ 'go':['language:Go stars:>500'],
 }
 EXT=('.py','.java','.c','.h','.cpp','.js','.ts','.md','.rst','.txt','.go','.rs','.sh','.sql','.html','.css')
 
