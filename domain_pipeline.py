@@ -80,17 +80,21 @@ def main():
     if len(corpus)<1000:
         print('[domain] too little data - abort');return
 
-    words=list(jieba.cut(corpus[:3_000_000]));cnt=Counter(words)
-    V=2500
-    vocab=['<pad>','<unk>','<bos>','<eos>']+[w for w,c in cnt.most_common(V) if w not in ('<pad>','<unk>')]
-    w2i={w:i for i,w in enumerate(vocab)}
-    ids=[w2i.get(w,1) for w in words]
+    # CHAR-LEVEL encoding: every character is a token - no <unk> ever.
+    # Handles Chinese, English, code symbols uniformly (fixes word-level mismatch).
+    sub=corpus[:3_000_000]
+    chars=sorted(set(sub))  # all distinct chars in corpus
+    vocab=chars              # char -> index directly (no special tokens needed)
+    cvocab={c:i for i,c in enumerate(vocab)}
+    ids=[cvocab[c] for c in sub]
+    V=len(vocab)
+    print(f'[domain] char vocab: {V} chars',flush=True)
     class Expert(nn.Module):
         def __init__(s,V,d=128,h=128):
             super().__init__();s.emb=nn.Embedding(V,d);s.lstm=nn.LSTM(d,h,batch_first=True);s.head=nn.Linear(h,V)
         def forward(s,x,st=None):
             e=s.emb(x);o,st=s.lstm(e,st);return s.head(o),st
-    SEQ=40;B=24
+    SEQ=120;B=24   # char-level needs longer context
     M=Expert(len(vocab));opt=torch.optim.Adam(M.parameters(),lr=3e-3);crit=nn.CrossEntropyLoss()
     t0=time.time()
     for st in range(STEPS):
