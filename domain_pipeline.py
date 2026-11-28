@@ -51,13 +51,25 @@ def fetch_text(repo,dest):
                 c=r.read(131072)
                 if not c:break
                 f.write(c)
+        # PURE CODE ONLY: keep language-specific source files, drop README/docs/markdown.
+        CODE_EXT={'python':('.py',),'java':('.java',),'c':('.c','.h'),
+                  'javascript':('.js','.ts'),'web':('.js','.ts','.html','.css'),
+                  'go':('.go',),'rust':('.rs',)}
+        exts=CODE_EXT.get(DOMAIN,('.py','.java','.c','.h','.cpp','.go','.rs'))
         with tarfile.open(path,'r:gz') as tf:
             for m in tf.getmembers():
-                if not m.isfile() or not m.name.lower().endswith(EXT) or m.size>1_500_000:continue
+                if not m.isfile() or not m.name.lower().endswith(exts) or m.size>600_000:continue
+                # skip test/data/vendor dirs (mostly noise)
+                low=m.name.lower()
+                if any(x in low for x in ('/test','/tests/','/vendor/','/node_modules/','/doc/','/docs/')):continue
                 data=tf.extractfile(m).read()
                 try:t=data.decode('utf-8')
                 except:continue
-                if len(t)>=60:out.append(t)
+                if len(t)<80:continue
+                # drop files that are mostly links/markdown
+                if t.lstrip().startswith(('#','[!','<!DOCTYPE')):continue
+                if t.count('http')>3:continue
+                out.append(t)
         os.remove(path)
     except Exception as e:
         print(f'  [skip {full}] {e}',flush=True)
