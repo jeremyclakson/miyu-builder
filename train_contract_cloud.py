@@ -65,8 +65,8 @@ class CharLSTM(nn.Module):
         self.emb = nn.Embedding(V, emb)
         self.lstm = nn.LSTM(emb, hid, batch_first=True)
         self.fc = nn.Linear(hid, V)
-    def forward(self, x):
-        e = self.emb(x); o, _ = self.lstm(e); return self.fc(o)
+    def forward(self, x, st=None):
+        e = self.emb(x); o, st = self.lstm(e, st); return self.fc(o), st
 
 def main():
     tr = build_data(1400, 11)
@@ -100,12 +100,12 @@ def main():
         for i in range(0, len(perm), 32):
             idx = perm[i:i+32]
             opt.zero_grad()
-            out = model(Xtr[idx])
+            out, _ = model(Xtr[idx])
             loss = crit(out.reshape(-1, V), Ytr[idx].reshape(-1))
             loss.backward(); opt.step(); tot += loss.item()*len(idx)
         model.eval()
         with torch.no_grad():
-            vl = sum(crit(model(Xva[j:j+32]).reshape(-1, V),
+            vl = sum(crit(model(Xva[j:j+32])[0].reshape(-1, V),
                           Yva[j:j+32].reshape(-1)).item()*len(Xva[j:j+32])
                      for j in range(0, len(Xva), 32))/len(Xva)
         print('epoch', ep+1, 'train', round(tot/len(Xtr), 3), 'val', round(vl, 3), flush=True)
