@@ -74,18 +74,20 @@ def main():
     te = build_data(200, 33)
     pairs = [(p, t) for p, t, _ in tr + va + te]
     chars = sorted(set(''.join(p + t for p, t in pairs) + '->'))
-    c2i = {c: i+1 for i, c in enumerate(chars)}     # 0 = pad
-    V = len(c2i) + 1
+    PAD, UNK, EOS = 0, 1, 2
+    c2i = {c: i+3 for i, c in enumerate(chars)}     # 0=pad 1=unk 2=eos
+    V = len(c2i) + 3
     MAXQ = max(len(p) for p, _ in pairs)
     MAXT = max(len(t) for _, t in pairs)
-    L = max(len(p) + 2 + len(t) for p, t in pairs)
+    L = max(len(p) + 3 + len(t) for p, t in pairs)   # prompt + '->' + target + EOS
     print('vocab', V, 'maxlen', L, 'train/val/test', len(tr), len(va), len(te), flush=True)
 
     def enc(items, shuffle=False):
         xs = []; ys = []
         for p, t, _ in items:
             seq = p + '->' + t
-            ids = [c2i[c] for c in seq] + [0]*(L-len(seq))
+            ids = [c2i[c] for c in seq] + [EOS]          # EOS participates in loss
+            ids = ids + [0]*(L-len(ids))
             xs.append(ids); ys.append(ids[1:] + [0])
         return torch.tensor(xs), torch.tensor(ys)
 
@@ -128,7 +130,7 @@ def main():
             for _ in range(MAXT + 8):
                 o, st = model(x, st)
                 nxt = int(o[0, -1].argmax())
-                if nxt == 0: break
+                if nxt in (PAD, EOS): break
                 ch = i2c.get(nxt, '')
                 out.append(ch)
                 x = torch.tensor([[nxt]])
