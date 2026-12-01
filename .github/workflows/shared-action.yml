@@ -1,0 +1,33 @@
+name: Shared Action Model (CPU gradient descent)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install deps (CPU-only torch, no CUDA)
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - name: Train ONE shared action model on many schemas
+        env:
+          SA_EPOCHS: '12'
+          SA_NTR: '4000'
+          SA_NVA: '500'
+          SA_NTE: '500'
+        run: python train_shared_action.py
+      - name: Upload model and metrics
+        uses: actions/upload-artifact@v4
+        with:
+          name: shared-action-model
+          path: |
+            shared_action_model.pt
+            shared_action_results.json
+          if-no-files-found: error
