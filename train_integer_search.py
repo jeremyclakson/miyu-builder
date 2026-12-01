@@ -52,11 +52,18 @@ def make_item(rng):
               + '；验收 ' + con['acceptance'][0]['assert'] + '；JSON：')
     return prompt, target
 
-def build(n, seed):
-    rng = random.Random(seed); out=[]
-    while len(out)<n:
+def build(n, seed, seen=None):
+    rng = random.Random(seed); out=[]; used=set() if seen is None else set(seen)
+    tries=0
+    while len(out)<n and tries < n*400:
+        tries+=1
         x=make_item(rng)
-        if x: out.append(x)
+        if not x: continue
+        p=x[0]
+        if p in used: continue
+        used.add(p); out.append(x)
+    if len(out)<n:
+        print('WARN build short:', len(out), 'of', n, 'seed', seed)
     return out
 
 def disjoint(a,b):
@@ -114,8 +121,11 @@ def evaluate(items, W, c2i, i2c, V):
 
 def main():
     random.seed(SEED); np.random.seed(SEED)
-    tr=build(NTR,61); sel=build(NSEL,62); te=build(NTE,63)
+    tr=build(NTR,61)
+    sel=build(NSEL,62,seen={p for p,_ in tr})
+    te=build(NTE,63,seen={p for p,_ in tr}|{p for p,_ in sel})
     assert disjoint(tr,sel)==0 and disjoint(tr,te)==0 and disjoint(sel,te)==0, 'SPLIT OVERLAP'
+    assert len(sel)>0 and len(te)>0, 'EMPTY_EVAL_SPLIT'
     cs=chars_of(tr+sel+te)
     c2i={ch:i+2 for i,ch in enumerate(cs)}; i2c={v:k for k,v in c2i.items()}
     V=len(c2i)+2
