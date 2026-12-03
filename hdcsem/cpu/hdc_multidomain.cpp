@@ -29,19 +29,19 @@ static R run_domain(int d,int K,int r){
   for(int i=0;i<nk;i++){int rj=(i+d)%NR;HV*b=new HV;hv_bind(&RO[rj],r,&AT[known[i]],b);vecs[nv++]=b;}
   HV novel;hv_bind(&RO[role],r,&AT[nf],&novel);vecs[nv++]=&novel;
   HV mixed;bundle(vecs,nv,&mixed);
-  HV q;int m=0;ub(&mixed,&RO[role],r,&q);int pick=cleanup(q,AT,NA,&m);
+  HV q;int m=0;ub(&mixed,&RO[role],r,&q);int pick=cleanup(&q,AT,NA,&m);
   if(pick==nf)z.full++;
   // retrieval-only: cleanup on mixed without unbind
   int pr=cleanup(&mixed,AT,NA,&m);if(pr==nf)z.retr++;
   // copy oracle (reference upper, not a model)
   if(nf==nf)z.copy++;
   // shuffled: wrong role
-  HV qs;ub(&mixed,&RO[wrong],r,&qs);int ps=cleanup(qs,AT,NA,&m);if(ps!=nf)z.shuf++;
+  HV qs;ub(&mixed,&RO[wrong],r,&qs);int ps=cleanup(&qs,AT,NA,&m);if(ps!=nf)z.shuf++;
   // random baseline
   if((rand()%NA)==nf)z.rand++;
   // novel_atom: atom not in pool -> count correct REJECT
   HV pool2[NA-1];int np=0;for(int i=0;i<NA;i++)if(i!=nf)pool2[np++]=AT[i];
-  HV qa;ub(&mixed,&RO[role],r,&qa);int pa=cleanup(qa,pool2,np,&m);if(pa!=nf)z.noatom++;
+  HV qa;ub(&mixed,&RO[role],r,&qa);int pa=cleanup(&qa,pool2,np,&m);if(pa!=nf)z.noatom++;
   z.margin+=m;
   for(int i=0;i<nk;i++)delete vecs[i];
  }
