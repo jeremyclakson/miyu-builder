@@ -1,0 +1,20 @@
+name: HDC Visual v2 role-bound A/B (CPU)
+on:
+  workflow_dispatch:
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run visual v2 A/B
+        run: |
+          g++ -O2 -std=c++17 -I hdcsem/common hdcsem/cpu/hdc_visual_v2.cpp -o /tmp/v2
+          /tmp/v2 > visual_understanding_real_v2_results.json
+          cat visual_understanding_real_v2_results.json
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: hdc-visual-v2
+          path: visual_understanding_real_v2_results.json
+          if-no-files-found: error
