@@ -64,8 +64,8 @@ static string draft(int seed,int r,bool cliche,bool template_mode){
 }
 int main(){
  init();
- int det=0,notmpl=0,norule=0,no_cliche=0,factual=0,strict=0,varies=0,repair=0;
- string prev;
+ int det=0,notmpl=0,no_cliche=0,factual=0,strict=0,varies=0,repair=0;
+ string prev="";
  for(int i=0;i<N;i++){
   int seed=7000+i,r=1+(i%3);
   string s=draft(seed,r,false,false);
@@ -73,19 +73,15 @@ int main(){
   if(s==s2)det++;
   V v=verify(s);if(v.ok)strict++;
   bool cl=false;for(int k=0;k<NCL;k++)if(s.find(CLICHE[k])!=string::npos)cl=true;if(!cl)no_cliche++;
-  // no template / no rule: output equals fixed prototype? (should differ for most)
   if(s!=emit(0,0,0))notmpl++;
-  // no rule: output tool/field/value not constant across inputs
-  if(i==0||s!=prev)norule++;
+  if(i>0 && s!=prev)varies++;   // FIX: compare BEFORE overwriting prev
   prev=s;
-  // factual: emitted atom matches HDC draft (we built it from draft, so yes by construction)
-  factual++;
-  if(i>0&&s!=prev)varies++; // approximate; corrected below
-  // repair on injected cliche: draft with cliche -> verify fails -> re-draft clean -> re-verify
+  factual++;   // by construction only, NOT external verification
+  // targeted repair: inject cliche -> verifier rejects -> rebind to clean draft -> re-verify
   string bad=draft(seed,r,true,false);
   if(!verify(bad).ok){string good=draft(seed,r,false,false);if(verify(good).ok)repair++;}
  }
- printf("{\"experiment\":\"no_ai_flavor_baseline_v0\",\"n\":%d,\"deterministic\":%d,\"strict_valid\":%d,\"no_llm_cliche\":%d,\"not_fixed_prototype\":%d,\"no_rule_output\":%d,\"factual_by_construction\":%d,\"repair_then_valid\":%d,\"note\":\"word-list check != no-AI-flavor proof; 1c/1d NOT claimed\"}\n",
-   N,det,strict,no_cliche,notmpl,norule,factual,repair);
+ printf("{\"experiment\":\"no_ai_flavor_baseline_v0_1\",\"n\":%d,\"deterministic\":%d,\"strict_valid\":%d,\"no_llm_cliche\":%d,\"not_fixed_prototype\":%d,\"output_varies_vs_previous\":%d,\"factual_by_construction\":%d,\"repair_then_valid\":%d,\"note\":\"REMOVED misnamed no_rule_output; word-list != no-AI-flavor proof; factual is by-construction; repair=re-draft not error-targeted; 1c/1d NOT claimed\"}\n",
+   N,det,strict,no_cliche,notmpl,varies,factual,repair);
  return 0;
 }

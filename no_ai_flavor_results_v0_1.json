@@ -1,0 +1,1 @@
+{"experiment":"no_ai_flavor_baseline_v0_1","n":200,"deterministic":200,"strict_valid":200,"no_llm_cliche":200,"not_fixed_prototype":195,"output_varies_vs_previous":199,"factual_by_construction":200,"repair_then_valid":200,"note":"REMOVED misnamed no_rule_output; word-list != no-AI-flavor proof; factual is by-construction; repair=re-draft not error-targeted; 1c/1d NOT claimed"}
