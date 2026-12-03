@@ -10,16 +10,12 @@ jobs:
       - name: Compile and run free-text probes
         run: |
           g++ -O2 -std=c++17 -I hdcsem/common hdcsem/cpu/hdc_free_text_strong_v1.cpp -o /tmp/ft1
-          g++ -O2 -std=c++17 -I hdcsem/common hdcsem/cpu/hdc_free_text_strong_v1_1.cpp -o /tmp/ft11
           /tmp/ft1 > free_text_strong_v1_results.json
-          /tmp/ft11 > free_text_strong_v1_1_results.json
           cat free_text_strong_v1_results.json
-          cat free_text_strong_v1_1_results.json
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
           name: hdc-free-text
           path: |
             free_text_strong_v1_results.json
-            free_text_strong_v1_1_results.json
           if-no-files-found: error
