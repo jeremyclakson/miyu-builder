@@ -1,0 +1,22 @@
+name: HDC Multi-domain model_delta (CPU)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run multi-domain probe
+        run: |
+          g++ -O2 -std=c++17 -I hdcsem/common hdcsem/cpu/hdc_multidomain.cpp -o /tmp/multi
+          /tmp/multi > multidomain_results.json
+          head -c 1500 multidomain_results.json
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: hdc-multidomain
+          path: multidomain_results.json
+          if-no-files-found: error
