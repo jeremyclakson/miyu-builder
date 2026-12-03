@@ -1,0 +1,28 @@
+name: HDC Stage2 Verify (CPU, no training)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run HDC probes
+        run: |
+          set -e
+          g++ -O2 -std=c++17 -I hdcsem/common hdcsem/cpu/hdc_model_delta.cpp -o /tmp/model_delta
+          g++ -O2 -std=c++17 -I hdcsem/common hdcsem/cpu/hdc_stage2_v2.cpp -o /tmp/stage2
+          /tmp/model_delta > model_delta_results.json
+          /tmp/stage2 > stage2_results.json
+          echo "=== model_delta ===" && head -c 500 model_delta_results.json && echo
+          echo "=== stage2 ===" && cat stage2_results.json
+      - name: Upload results
+        uses: actions/upload-artifact@v4
+        with:
+          name: hdc-stage2-results
+          path: |
+            model_delta_results.json
+            stage2_results.json
+          if-no-files-found: error
