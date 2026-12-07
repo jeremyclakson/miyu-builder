@@ -1,0 +1,47 @@
+name: BlockMoE train (CPU, resumable)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install --quiet requests
+      - name: restore checkpoint (if any)
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: blockmoe-ckpt
+          path: blockmoe/
+      - name: data + train
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: |
+          set -e
+          if [ -n "$NVIDIA_API_KEY" ]; then
+            python blockmoe/data_gen.py --out data.jsonl --per-domain 8 --max-total 40
+            MODE="--real data.jsonl"
+          else
+            echo "no NVIDIA_API_KEY secret; smoke with synthetic data"
+            MODE="--smoke"
+          fi
+          RESUME=""
+          if [ -f blockmoe/ckpt.pt ]; then RESUME="--resume blockmoe/ckpt.pt"; fi
+          python blockmoe/train.py $MODE --blocks 4 --top-k 1 \
+            --joint-steps 80 --block-steps 30 --router-steps 300 \
+            $RESUME --ckpt blockmoe/ckpt.pt --out blockmoe/results.json
+          cat blockmoe/results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: blockmoe-ckpt
+          path: |
+            blockmoe/ckpt.pt
+            blockmoe/results.json
+          if-no-files-found: error

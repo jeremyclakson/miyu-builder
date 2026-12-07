@@ -1,0 +1,6 @@
+blocks/
+*.pt
+*.exe
+.env
+__pycache__/
+smoke_*.json

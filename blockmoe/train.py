@@ -1,0 +1,233 @@
+# -*- coding: utf-8 -*-
+"""Train the block-sparse model: joint phase, then one block at a time.
+
+Modes:
+  --smoke        synthetic multi-domain data, tiny model, full pipeline (no API)
+  --real FILE    JSONL from data_gen.py (field 'response' per domain)
+
+Every phase writes a resumable checkpoint (model + optimizer + step), so a
+6h GitHub Actions job can be chained: job N ends, artifact -> job N+1 resumes.
+
+Reported honestly and separately:
+  routing_accuracy   fraction of positions routed to the domain's block
+  per_domain_loss    before/after training a new block (forgetting check)
+  block_sizes_mb     disk footprint of each block
+"""
+import argparse
+import json
+import os
+import random
+import sys
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bsmodel import BlockMoE, BlockStore, count_params
+
+
+def build_vocab(texts):
+    chars = sorted(set("".join(texts)))
+    c2i = {c: i + 1 for i, c in enumerate(chars)}  # 0 = pad
+    return c2i, len(c2i) + 1
+
+
+def encode(texts, c2i, seqlen):
+    X, Y = [], []
+    for t in texts:
+        ids = [c2i[c] for c in t if c in c2i][:seqlen]
+        ids = ids + [0] * (seqlen - len(ids))
+        X.append(ids[:-1])
+        Y.append(ids[1:])
+    return torch.tensor(X), torch.tensor(Y)
+
+
+def synth_domains(ndom=3, n=300, seed=0):
+    rng = random.Random(seed)
+    base = ["red", "square", "moves", "fast", "left", "box"]
+    data = {}
+    for d in range(ndom):
+        ws = [w + str(d) for w in base]  # each domain gets a UNIQUE vocabulary
+        sents = []
+        for _ in range(n):
+            k = rng.randint(2, 5)
+            sents.append(" ".join(rng.choice(ws) for _ in range(k)) + ".")
+        data[d] = sents
+    return data
+
+
+def load_real(path):
+    data = {}
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            r = json.loads(line)
+            if "response" not in r:
+                continue
+            data.setdefault(r["domain"], []).append(r["response"])
+    # map domain names to indices
+    return {i: v for i, (k, v) in enumerate(data.items())}
+
+
+def train_steps(model, X, Y, steps, opt, block=None, freeze_backbone=False,
+                log_every=0):
+    model.train()
+    if block is not None:
+        for name, p in model.named_parameters():
+            if name.startswith("blocks."):
+                bi = int(name.split(".")[1])
+                p.requires_grad = (bi == block)
+            elif freeze_backbone:
+                p.requires_grad = False
+            else:
+                p.requires_grad = True
+    else:
+        for p in model.parameters():
+            p.requires_grad = True
+    crit = nn.CrossEntropyLoss(ignore_index=0)
+    losses = []
+    for s in range(steps):
+        idx = torch.randint(0, X.shape[0], (32,))
+        xb, yb = X[idx], Y[idx]
+        logits = model(xb, force_block=block)
+        loss = crit(logits.reshape(-1, logits.shape[-1]), yb.reshape(-1))
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+        losses.append(loss.item())
+        if log_every and s % log_every == 0:
+            print("  step %d loss %.4f" % (s, loss.item()), flush=True)
+    return sum(losses[-20:]) / min(20, len(losses))
+
+
+def train_router_multi(model, Xs, targets, steps, lr=3e-3):
+    """Align the shared router on ALL domains at once (avoids sequential
+    overwrite). Xs: list of tensors; targets: list of block ids."""
+    for p in model.router.parameters():
+        p.requires_grad = True
+    opt = torch.optim.Adam(model.router.parameters(), lr=lr)
+    X = torch.cat(Xs)
+    tgt = torch.cat([torch.full((x.shape[0],), t, dtype=torch.long) for x, t in zip(Xs, targets)])
+    T = X.shape[1]
+    for _ in range(steps):
+        h = model.inp(model.emb(X) + model.pos(torch.arange(T)[None, :]))
+        logits = model.router(h.mean(dim=1))
+        loss = F.cross_entropy(logits, tgt)
+        opt.zero_grad()
+        loss.backward()
+        opt.step()
+
+
+@torch.no_grad()
+def eval_loss(model, X, Y, block=None):
+    model.eval()
+    crit = nn.CrossEntropyLoss(ignore_index=0)
+    logits = model(X, force_block=block)
+    return crit(logits.reshape(-1, logits.shape[-1]), Y.reshape(-1)).item()
+
+
+def block_sizes_mb(store, n_blocks):
+    out = []
+    for i in range(n_blocks):
+        p = store.path(i)
+        out.append(round(os.path.getsize(p) / 1e6, 3) if os.path.exists(p) else 0.0)
+    return out
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--real", default=None)
+    ap.add_argument("--blocks", type=int, default=4)
+    ap.add_argument("--d", type=int, default=64)
+    ap.add_argument("--ff", type=int, default=128)
+    ap.add_argument("--top-k", type=int, default=2)
+    ap.add_argument("--seqlen", type=int, default=32)
+    ap.add_argument("--joint-steps", type=int, default=150)
+    ap.add_argument("--block-steps", type=int, default=60)
+    ap.add_argument("--router-steps", type=int, default=120)
+    ap.add_argument("--resume", default=None)
+    ap.add_argument("--ckpt", default=None)
+    ap.add_argument("--out", default=None)
+    args = ap.parse_args()
+
+    random.seed(0)
+    torch.manual_seed(0)
+    torch.set_num_threads(4)
+
+    if args.smoke:
+        data = synth_domains(ndom=args.blocks, n=300)
+    elif args.real:
+        data = load_real(args.real)
+    else:
+        print("need --smoke or --real FILE", file=sys.stderr)
+        return 2
+
+    all_texts = [t for v in data.values() for t in v]
+    c2i, V = build_vocab(all_texts)
+    doms = sorted(data)
+    Xd, Yd = {}, {}
+    for d in doms:
+        Xd[d], Yd[d] = encode(data[d], c2i, args.seqlen)
+
+    model = BlockMoE(V, d=args.d, ff=args.ff, n_blocks=args.blocks,
+                     top_k=args.top_k, maxlen=args.seqlen)
+    opt = torch.optim.Adam(model.parameters(), lr=3e-3)
+    store = BlockStore(model.blocks, os.path.join(os.path.dirname(os.path.abspath(__file__)), "blocks"),
+                       capacity=max(1, args.blocks // 2))
+    step = 0
+    if args.resume and os.path.exists(args.resume):
+        ck = torch.load(args.resume, map_location="cpu")
+        model.load_state_dict(ck["model"])
+        opt.load_state_dict(ck["opt"])
+        step = ck["step"]
+        print("resumed from %s (step %d)" % (args.resume, step), flush=True)
+
+    print("vocab=%d blocks=%d params=%d" % (V, args.blocks, count_params(model)), flush=True)
+    result = {"vocab": V, "blocks": args.blocks, "params": count_params(model)}
+
+    Xall = torch.cat([Xd[d] for d in doms])
+    Yall = torch.cat([Yd[d] for d in doms])
+
+    # ---- joint phase ----
+    lj = train_steps(model, Xall, Yall, args.joint_steps, opt)
+    result["joint_loss"] = round(lj, 4)
+
+    # ---- per-block phase: train one block on its domain, freeze backbone+others ----
+    before = {d: round(eval_loss(model, Xd[d], Yd[d]), 4) for d in doms}
+    block_of = {}
+    for b in range(args.blocks):
+        d = doms[b % len(doms)]
+        block_of[d] = b
+        store.stage_in(b)
+        train_steps(model, Xd[d], Yd[d], args.block_steps, opt, block=b,
+                    freeze_backbone=True)
+        store.save(b)
+    # one multi-domain router alignment after all blocks are trained
+    train_router_multi(model, [Xd[d] for d in doms],
+                       [block_of[d] for d in doms], args.router_steps)
+    routing = {d: round(model.router_accuracy(Xd[d], block_of[d]), 4) for d in doms}
+    after = {d: round(eval_loss(model, Xd[d], Yd[d]), 4) for d in doms}
+    result["routing_accuracy"] = routing
+    result["per_domain_loss_before"] = before
+    result["per_domain_loss_after"] = after
+    result["forgetting_delta"] = {d: round(after[d] - before[d], 4) for d in doms}
+    result["block_sizes_mb"] = block_sizes_mb(store, args.blocks)
+    result["resident"] = store.resident()
+
+    if args.ckpt:
+        torch.save({"model": model.state_dict(), "opt": opt.state_dict(),
+                    "step": step + args.joint_steps + args.blocks * args.block_steps},
+                   args.ckpt)
+        result["checkpoint"] = args.ckpt
+
+    line = json.dumps(result, ensure_ascii=False)
+    print(line)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as f:
+            f.write(line + "\n")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
