@@ -74,6 +74,33 @@ class BlockStore:
     def resident(self):
         return list(self.cache)
 
+    # ---- int8 storage: ~4x smaller blocks on disk, dequantized on load ----
+    def path_int8(self, i):
+        return os.path.join(self.dir, "block_%03d.int8.pt" % i)
+
+    def save_int8(self, i):
+        sd = self.blocks[i].state_dict()
+        q, scales = {}, {}
+        for k, v in sd.items():
+            if v.is_floating_point():
+                s = float(v.abs().max().item()) / 127.0 or 1.0
+                q[k] = torch.clamp(torch.round(v / s), -127, 127).to(torch.int8)
+                scales[k] = s
+            else:
+                q[k] = v
+        torch.save({"q": q, "scale": scales}, self.path_int8(i))
+
+    def load_int8(self, i):
+        p = self.path_int8(i)
+        if not os.path.exists(p):
+            return False
+        blob = torch.load(p, map_location="cpu")
+        sd = {}
+        for k, v in blob["q"].items():
+            sd[k] = v.float() * blob["scale"][k] if k in blob["scale"] else v
+        self.blocks[i].load_state_dict(sd)
+        return True
+
 
 class BlockMoE(nn.Module):
     """Shared backbone + routed expert blocks (top-k per token)."""

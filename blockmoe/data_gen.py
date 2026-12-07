@@ -21,7 +21,7 @@ import time
 import requests
 
 API = "https://integrate.api.nvidia.com/v1/chat/completions"
-MODEL = os.environ.get("NVIDIA_MODEL", "google/gemma-3-12b-it")
+MODEL = os.environ.get("NVIDIA_MODEL", "moonshotai/kimi-k3.1-pro")
 RPM = 35
 
 
@@ -103,7 +103,9 @@ def call_once(limiter, key, system, user):
         timeout=120,
     )
     r.raise_for_status()
-    return r.json()["choices"][0]["message"]["content"]
+    msg = r.json()["choices"][0]["message"]
+    # reasoning models may leave 'content' empty and put text in reasoning_content
+    return msg.get("content") or msg.get("reasoning_content") or ""
 
 
 def main():

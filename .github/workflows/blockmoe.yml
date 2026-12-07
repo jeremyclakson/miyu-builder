@@ -23,7 +23,7 @@ jobs:
       - name: data + train
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-          NVIDIA_MODEL: google/gemma-3-12b-it
+          NVIDIA_MODEL: moonshotai/kimi-k3.1-pro
         run: |
           set -e
           if [ -n "$NVIDIA_API_KEY" ]; then

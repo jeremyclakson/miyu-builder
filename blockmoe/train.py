@@ -164,6 +164,10 @@ def main():
         return 2
 
     all_texts = [t for v in data.values() for t in v]
+    if not all_texts:
+        print("ERROR: no usable training text (empty data). "
+              "Check data_gen output / API availability.", file=sys.stderr)
+        return 3
     c2i, V = build_vocab(all_texts)
     doms = sorted(data)
     Xd, Yd = {}, {}
