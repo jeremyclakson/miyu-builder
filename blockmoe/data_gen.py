@@ -21,7 +21,7 @@ import time
 import requests
 
 API = "https://integrate.api.nvidia.com/v1/chat/completions"
-MODEL = os.environ.get("NVIDIA_MODEL", "meta/llama-3.1-8b-instruct")
+MODEL = os.environ.get("NVIDIA_MODEL", "google/gemma-3-12b-it")
 RPM = 35
 
 
