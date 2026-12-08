@@ -14,12 +14,11 @@ jobs:
           python-version: '3.11'
       - run: pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install --quiet requests
-      - name: restore checkpoint (if any)
-        uses: actions/download-artifact@v4
+      - name: restore checkpoint from latest run
         continue-on-error: true
-        with:
-          name: blockmoe-ckpt
-          path: blockmoe/
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download -R "$GITHUB_REPOSITORY" -n blockmoe-ckpt -D blockmoe/ || true
       - name: data + train
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
