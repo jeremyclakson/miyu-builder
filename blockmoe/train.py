@@ -174,7 +174,8 @@ def main():
     for d in doms:
         Xd[d], Yd[d] = encode(data[d], c2i, args.seqlen)
 
-    model = BlockMoE(V, d=args.d, ff=args.ff, n_blocks=args.blocks,
+    n_blocks = max(args.blocks, len(doms))  # at least one block per domain
+    model = BlockMoE(V, d=args.d, ff=args.ff, n_blocks=n_blocks,
                      top_k=args.top_k, maxlen=args.seqlen)
     opt = torch.optim.Adam(model.parameters(), lr=3e-3)
     store = BlockStore(model.blocks, os.path.join(os.path.dirname(os.path.abspath(__file__)), "blocks"),
@@ -188,7 +189,7 @@ def main():
         print("resumed from %s (step %d)" % (args.resume, step), flush=True)
 
     print("vocab=%d blocks=%d params=%d" % (V, args.blocks, count_params(model)), flush=True)
-    result = {"vocab": V, "blocks": args.blocks, "params": count_params(model)}
+    result = {"vocab": V, "blocks": n_blocks, "params": count_params(model)}
 
     Xall = torch.cat([Xd[d] for d in doms])
     Yall = torch.cat([Yd[d] for d in doms])
@@ -200,8 +201,8 @@ def main():
     # ---- per-block phase: train one block on its domain, freeze backbone+others ----
     before = {d: round(eval_loss(model, Xd[d], Yd[d]), 4) for d in doms}
     block_of = {}
-    for b in range(args.blocks):
-        d = doms[b % len(doms)]
+    for i, d in enumerate(doms):
+        b = i % n_blocks
         block_of[d] = b
         store.stage_in(b)
         train_steps(model, Xd[d], Yd[d], args.block_steps, opt, block=b,
@@ -216,12 +217,12 @@ def main():
     result["per_domain_loss_before"] = before
     result["per_domain_loss_after"] = after
     result["forgetting_delta"] = {d: round(after[d] - before[d], 4) for d in doms}
-    result["block_sizes_mb"] = block_sizes_mb(store, args.blocks)
+    result["block_sizes_mb"] = block_sizes_mb(store, n_blocks)
     result["resident"] = store.resident()
 
     if args.ckpt:
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(),
-                    "step": step + args.joint_steps + args.blocks * args.block_steps},
+                    "step": step + args.joint_steps + n_blocks * args.block_steps},
                    args.ckpt)
         result["checkpoint"] = args.ckpt
 

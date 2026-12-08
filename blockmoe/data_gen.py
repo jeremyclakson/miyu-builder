@@ -136,6 +136,7 @@ def main():
                     rec = {"domain": dom["name"], "error": str(e)[:300]}
                     f.write(json.dumps(rec, ensure_ascii=False) + "\n")
                     f.flush()
+                    print("  %s FAILED: %s" % (dom["name"], str(e)[:120]), flush=True)
                     continue
                 rec = {"domain": dom["name"], "model": MODEL,
                        "prompt": dom["user"], "response": resp}
