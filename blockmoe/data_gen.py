@@ -86,7 +86,18 @@ DOMAINS = [
 ]
 
 
-def call_once(limiter, key, system, user):
+def call_once(limiter, key, system, user, attempts=3):
+    last = None
+    for a in range(attempts):
+        try:
+            return _call_once(limiter, key, system, user)
+        except Exception as e:
+            last = e
+            time.sleep(2 * (a + 1))
+    raise last
+
+
+def _call_once(limiter, key, system, user):
     limiter.wait()
     r = requests.post(
         API,
