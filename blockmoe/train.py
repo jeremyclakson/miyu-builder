@@ -182,11 +182,15 @@ def main():
                        capacity=max(1, args.blocks // 2))
     step = 0
     if args.resume and os.path.exists(args.resume):
-        ck = torch.load(args.resume, map_location="cpu")
-        model.load_state_dict(ck["model"])
-        opt.load_state_dict(ck["opt"])
-        step = ck["step"]
-        print("resumed from %s (step %d)" % (args.resume, step), flush=True)
+        try:
+            ck = torch.load(args.resume, map_location="cpu")
+            model.load_state_dict(ck["model"])
+            opt.load_state_dict(ck["opt"])
+            step = ck["step"]
+            print("resumed from %s (step %d)" % (args.resume, step), flush=True)
+        except Exception as e:
+            print("checkpoint incompatible with this config (%s); training fresh"
+                  % str(e)[:140], flush=True)
 
     print("vocab=%d blocks=%d params=%d" % (V, args.blocks, count_params(model)), flush=True)
     result = {"vocab": V, "blocks": n_blocks, "params": count_params(model)}

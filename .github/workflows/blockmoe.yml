@@ -27,7 +27,7 @@ jobs:
         run: |
           set -e
           if [ -n "$NVIDIA_API_KEY" ]; then
-            python blockmoe/data_gen.py --out data.jsonl --per-domain 8 --max-total 40
+            python blockmoe/data_gen.py --out data.jsonl --per-domain 10 --max-total 48
             MODE="--real data.jsonl"
           else
             echo "no NVIDIA_API_KEY secret; smoke with synthetic data"
@@ -35,8 +35,8 @@ jobs:
           fi
           RESUME=""
           if [ -f blockmoe/ckpt.pt ]; then RESUME="--resume blockmoe/ckpt.pt"; fi
-          python blockmoe/train.py $MODE --blocks 4 --top-k 1 \
-            --joint-steps 80 --block-steps 30 --router-steps 300 \
+          python blockmoe/train.py $MODE --blocks 6 --top-k 1 --d 128 --ff 512 --seqlen 64 \
+            --joint-steps 150 --block-steps 50 --router-steps 400 \
             $RESUME --ckpt blockmoe/ckpt.pt --out blockmoe/results.json
           cat blockmoe/results.json
       - uses: actions/upload-artifact@v4
