@@ -3,6 +3,14 @@ name: BlockMoE train (CPU, resumable)
 on:
   workflow_dispatch:
 
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: blockmoe
+  cancel-in-progress: false
+
 jobs:
   train:
     runs-on: ubuntu-latest
@@ -45,3 +53,13 @@ jobs:
             blockmoe/ckpt.pt
             blockmoe/results.json
           if-no-files-found: error
+      - name: chain next run (self-continuing until stopped)
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ vars.BLOCKMOE_CHAIN }}" = "off" ]; then
+            echo "chain disabled via repo variable BLOCKMOE_CHAIN=off"; exit 0
+          fi
+          gh workflow run blockmoe.yml -R "$GITHUB_REPOSITORY"
+          echo "dispatched next run"
