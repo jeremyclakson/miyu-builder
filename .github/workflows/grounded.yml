@@ -1,0 +1,37 @@
+name: Grounded retrieval QA (CPU)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet requests rank_bm25 jieba
+      - name: grounded answers over free public retrieval
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          NVIDIA_MODEL: moonshotai/kimi-k3.1-pro
+        run: |
+          set -e
+          : > grounded_results.txt
+          for q in "java exception handling game bug" \
+                   "how to fix a null pointer in a game update loop" \
+                   "python list vs tuple performance"; do
+            echo "=== $q ===" | tee -a grounded_results.txt
+            python blockmoe/grounded.py "$q" 2>&1 | tee -a grounded_results.txt
+            echo | tee -a grounded_results.txt
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grounded-results
+          path: grounded_results.txt
+          if-no-files-found: error
