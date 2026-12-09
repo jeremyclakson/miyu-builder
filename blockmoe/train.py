@@ -28,15 +28,16 @@ from bsmodel import BlockMoE, BlockStore, count_params
 
 
 def build_vocab(texts):
-    chars = sorted(set("".join(texts)))
-    c2i = {c: i + 1 for i, c in enumerate(chars)}  # 0 = pad
-    return c2i, len(c2i) + 1
+    # Byte-level FIXED vocab (256 bytes + pad) so checkpoints stay shape-compatible
+    # across runs even when the generated data changes. (Char-level vocab grew with
+    # each new sample, which silently broke cross-run resume.)
+    return {}, 257
 
 
 def encode(texts, c2i, seqlen):
     X, Y = [], []
     for t in texts:
-        ids = [c2i[c] for c in t if c in c2i][:seqlen]
+        ids = [b + 1 for b in t.encode("utf-8")][:seqlen]  # 1..256, 0 = pad
         ids = ids + [0] * (seqlen - len(ids))
         X.append(ids[:-1])
         Y.append(ids[1:])
@@ -174,7 +175,9 @@ def main():
     for d in doms:
         Xd[d], Yd[d] = encode(data[d], c2i, args.seqlen)
 
-    n_blocks = max(args.blocks, len(doms))  # at least one block per domain
+    # fixed block count (never derived from data) so checkpoints stay compatible
+    # across runs; domains are mapped onto blocks with i % n_blocks.
+    n_blocks = args.blocks
     model = BlockMoE(V, d=args.d, ff=args.ff, n_blocks=n_blocks,
                      top_k=args.top_k, maxlen=args.seqlen)
     opt = torch.optim.Adam(model.parameters(), lr=3e-3)
