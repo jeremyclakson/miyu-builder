@@ -35,12 +35,26 @@ def build_vocab(texts):
 
 
 def encode(texts, c2i, seqlen):
+    return encode_pairs([("", t) for t in texts], seqlen)
+
+
+def encode_pairs(items, seqlen):
+    """items: list of (prompt, response). Loss is masked on the prompt part,
+    so the model learns to produce the response given the prompt."""
     X, Y = [], []
-    for t in texts:
-        ids = [b + 1 for b in t.encode("utf-8")][:seqlen]  # 1..256, 0 = pad
+    for prompt, resp in items:
+        p = [b + 1 for b in prompt.encode("utf-8")]
+        r = [b + 1 for b in resp.encode("utf-8")]
+        maxp = max(1, seqlen // 2)
+        p = p[:maxp]                       # keep the head of the prompt (question first)
+        ids = (p + r)[:seqlen]
         ids = ids + [0] * (seqlen - len(ids))
+        lab = ids[1:] + [0]
+        for i in range(min(len(p) - 1, len(lab))):
+            if i >= 0:
+                lab[i] = 0                 # mask prompt -> only answer tokens count
         X.append(ids[:-1])
-        Y.append(ids[1:])
+        Y.append(lab)
     return torch.tensor(X), torch.tensor(Y)
 
 

@@ -85,22 +85,45 @@ def extractive(question, docs, topk=2):
     return " ".join(out), hits
 
 
+API_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
+
+
+def _post_chat(payload, key, attempts=4):
+    """POST with retry/backoff on 429/5xx (quota contention with training)."""
+    import requests
+    import time
+    last = None
+    for a in range(attempts):
+        try:
+            r = requests.post(API_URL, headers={"Authorization": "Bearer " + key},
+                              json=payload, timeout=180)
+            if r.status_code in (429, 500, 502, 503, 504):
+                last = RuntimeError("HTTP %d" % r.status_code)
+                time.sleep(5 * (a + 1))
+                continue
+            r.raise_for_status()
+            return r.json()["choices"][0]["message"]
+        except Exception as e:
+            last = e
+            time.sleep(5 * (a + 1))
+    raise last
+
+
 def expand_queries(question, key, n=3):
     """Use the API model as a QUERY REWRITER (tool use, not distillation).
-    Fallback to keyword queries when no key is available."""
+    Fallback to keyword queries when no key is available or the API fails."""
+    terms = content(R.tok(question))
+    fallback = [question] + [" ".join(terms[i:i + 3]) for i in range(0, min(6, len(terms)), 3)]
     if not key:
-        terms = content(R.tok(question))
-        return [question] + [" ".join(terms[i:i + 3]) for i in range(0, min(6, len(terms)), 3)]
-    import requests
-    r = requests.post("https://integrate.api.nvidia.com/v1/chat/completions",
-                      headers={"Authorization": "Bearer " + key},
-                      json={"model": os.environ.get("NVIDIA_MODEL", "moonshotai/kimi-k3.1-pro"),
-                            "messages": [{"role": "user", "content":
-                                          "Rewrite this into %d short web-search queries, one per line, "
-                                          "no numbering, no extra text:\n%s" % (n, question)}],
-                            "temperature": 0.2, "max_tokens": 120}, timeout=60)
-    r.raise_for_status()
-    m = r.json()["choices"][0]["message"]
+        return fallback
+    try:
+        m = _post_chat({"model": os.environ.get("NVIDIA_MODEL", "moonshotai/kimi-k3.1-pro"),
+                        "messages": [{"role": "user", "content":
+                                      "Rewrite this into %d short web-search queries, one per line, "
+                                      "no numbering, no extra text:\n%s" % (n, question)}],
+                        "temperature": 0.2, "max_tokens": 120}, key)
+    except Exception:
+        return fallback
     txt = m.get("content") or ""
     qs = [q.strip(" -0123456789.") for q in txt.splitlines() if q.strip()]
     return ([question] + qs)[:n + 1]
@@ -123,6 +146,12 @@ def gather_expanded(question, key, k_each=2):
     return [d for d, s in ranked] or docs
 
 
+def prompt_text(question, docs):
+    ctx = "\n\n".join("[%d] (%s) %s\n%s" % (i + 1, d["source"], d["title"], d["text"][:1200])
+                     for i, d in enumerate(docs))
+    return "Question: %s\n\nMaterial:\n%s\n\nAnswer:" % (question, ctx)
+
+
 def generative(question, docs, key):
     import requests
     ctx = "\n\n".join("[%d] (%s) %s\n%s" % (i + 1, d["source"], d["title"], d["text"][:1200])
@@ -131,14 +160,13 @@ def generative(question, docs, key):
               "knowledge across domains (e.g. Java patterns to a game bug) but mark any "
               "sentence not directly supported by the material with '(inference)'. "
               "If the material is insufficient, say what is missing instead of guessing.")
-    r = requests.post("https://integrate.api.nvidia.com/v1/chat/completions",
-                      headers={"Authorization": "Bearer " + key},
-                      json={"model": os.environ.get("NVIDIA_MODEL", "moonshotai/kimi-k3.1-pro"),
-                            "messages": [{"role": "system", "content": sysmsg},
-                                         {"role": "user", "content": "Question: %s\n\nMaterial:\n%s" % (question, ctx)}],
-                            "temperature": 0.3, "max_tokens": 2000}, timeout=180)
-    r.raise_for_status()
-    m = r.json()["choices"][0]["message"]
+    try:
+        m = _post_chat({"model": os.environ.get("NVIDIA_MODEL", "moonshotai/kimi-k3.1-pro"),
+                        "messages": [{"role": "system", "content": sysmsg},
+                                     {"role": "user", "content": "Question: %s\n\nMaterial:\n%s" % (question, ctx)}],
+                        "temperature": 0.3, "max_tokens": 2000}, key)
+    except Exception as e:
+        return "[API_UNAVAILABLE: %s]" % str(e)[:120]
     # only the final answer counts; reasoning_content is not an answer
     return m.get("content") or "[EMPTY_CONTENT: model used the budget on reasoning]"
 
