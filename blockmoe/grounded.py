@@ -85,6 +85,44 @@ def extractive(question, docs, topk=2):
     return " ".join(out), hits
 
 
+def expand_queries(question, key, n=3):
+    """Use the API model as a QUERY REWRITER (tool use, not distillation).
+    Fallback to keyword queries when no key is available."""
+    if not key:
+        terms = content(R.tok(question))
+        return [question] + [" ".join(terms[i:i + 3]) for i in range(0, min(6, len(terms)), 3)]
+    import requests
+    r = requests.post("https://integrate.api.nvidia.com/v1/chat/completions",
+                      headers={"Authorization": "Bearer " + key},
+                      json={"model": os.environ.get("NVIDIA_MODEL", "moonshotai/kimi-k3.1-pro"),
+                            "messages": [{"role": "user", "content":
+                                          "Rewrite this into %d short web-search queries, one per line, "
+                                          "no numbering, no extra text:\n%s" % (n, question)}],
+                            "temperature": 0.2, "max_tokens": 120}, timeout=60)
+    r.raise_for_status()
+    m = r.json()["choices"][0]["message"]
+    txt = m.get("content") or ""
+    qs = [q.strip(" -0123456789.") for q in txt.splitlines() if q.strip()]
+    return ([question] + qs)[:n + 1]
+
+
+def gather_expanded(question, key, k_each=2):
+    """Multiple rewritten queries -> dedupe by url -> keep BM25-relevant docs."""
+    docs, seen = [], set()
+    for q in expand_queries(question, key):
+        for d in R.gather(q, k_each=k_each, sources=("stackexchange", "arxiv", "wikipedia")):
+            u = d.get("url") or d.get("title")
+            if u in seen:
+                continue
+            seen.add(u)
+            docs.append(d)
+    if not docs:
+        return docs
+    rt = R.Retriever(docs)
+    ranked = rt.search(question, topk=min(6, len(docs)))
+    return [d for d, s in ranked] or docs
+
+
 def generative(question, docs, key):
     import requests
     ctx = "\n\n".join("[%d] (%s) %s\n%s" % (i + 1, d["source"], d["title"], d["text"][:1200])
@@ -98,15 +136,17 @@ def generative(question, docs, key):
                       json={"model": os.environ.get("NVIDIA_MODEL", "moonshotai/kimi-k3.1-pro"),
                             "messages": [{"role": "system", "content": sysmsg},
                                          {"role": "user", "content": "Question: %s\n\nMaterial:\n%s" % (question, ctx)}],
-                            "temperature": 0.3, "max_tokens": 600}, timeout=120)
+                            "temperature": 0.3, "max_tokens": 2000}, timeout=180)
     r.raise_for_status()
     m = r.json()["choices"][0]["message"]
-    return m.get("content") or m.get("reasoning_content") or ""
+    # only the final answer counts; reasoning_content is not an answer
+    return m.get("content") or "[EMPTY_CONTENT: model used the budget on reasoning]"
 
 
 if __name__ == "__main__":
     q = sys.argv[1] if len(sys.argv) > 1 else "java exception handling game bug"
-    docs = R.gather(q, k_each=2, sources=("stackexchange", "arxiv"))
+    key0 = os.environ.get("NVIDIA_API_KEY")
+    docs = gather_expanded(q, key0, k_each=2)
     print("docs:", len(docs))
     ans, hits = extractive(q, docs)
     print("\n[extractive]\n", ans[:500])
