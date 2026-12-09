@@ -53,12 +53,19 @@ def main():
                 print("skip (no docs):", q, flush=True)
                 continue
             ans = G.generative(q, docs, key)
+            fallback = False
             if ans.startswith("[EMPTY_CONTENT") or ans.startswith("[API_UNAVAILABLE"):
-                print("skip (%s): %s" % (ans[1:20], q), flush=True)
-                continue
+                ans = G.generative(q, docs, key)   # one retry
+            if ans.startswith("[EMPTY_CONTENT") or ans.startswith("[API_UNAVAILABLE"):
+                # our own deterministic extractive answer (not another model) as fallback
+                ans, _ = G.extractive(q, docs)
+                fallback = True
+                if not ans or ans.startswith("No sufficiently"):
+                    print("skip (no material): %s" % q, flush=True)
+                    continue
             rec = {"domain": "grounded_qa", "question": q,
                    "prompt": G.prompt_text(q, docs, max_chars=100, max_docs=3),
-                   "response": ans}
+                   "response": ans, "fallback_extractive": fallback}
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             f.flush()
             n += 1

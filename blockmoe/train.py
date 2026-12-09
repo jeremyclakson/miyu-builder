@@ -49,7 +49,7 @@ def encode_pairs(items, seqlen):
         p = p[:maxp]                       # keep the head of the prompt (question first)
         ids = (p + r)[:seqlen]
         ids = ids + [0] * (seqlen - len(ids))
-        lab = ids[1:] + [0]
+        lab = ids[1:]                      # same length as X (seqlen-1)
         for i in range(min(len(p) - 1, len(lab))):
             if i >= 0:
                 lab[i] = 0                 # mask prompt -> only answer tokens count
