@@ -1,0 +1,46 @@
+name: BlockMoE grounded QA train (CPU)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install --quiet requests rank_bm25 jieba
+      - name: restore grounded checkpoint
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download -R "$GITHUB_REPOSITORY" -n grounded-ckpt -D blockmoe/ || true
+      - name: build grounded data + train (prompt-masked)
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          NVIDIA_MODEL: moonshotai/kimi-k3.1-pro
+        run: |
+          set -e
+          python blockmoe/data_gen_grounded.py --out grounded_data.jsonl --limit 8
+          RESUME=""
+          if [ -f blockmoe/gckpt.pt ]; then RESUME="--resume blockmoe/gckpt.pt"; fi
+          python blockmoe/train.py --real grounded_data.jsonl --blocks 6 --top-k 1 \
+            --d 128 --ff 512 --seqlen 512 --joint-steps 150 --block-steps 40 --router-steps 300 \
+            $RESUME --ckpt blockmoe/gckpt.pt --out blockmoe/grounded_results.json
+          cat blockmoe/grounded_results.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grounded-ckpt
+          path: |
+            blockmoe/gckpt.pt
+            blockmoe/grounded_results.json
+            grounded_data.jsonl
+          if-no-files-found: error

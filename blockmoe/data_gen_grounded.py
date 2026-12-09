@@ -57,7 +57,8 @@ def main():
                 print("skip (%s): %s" % (ans[1:20], q), flush=True)
                 continue
             rec = {"domain": "grounded_qa", "question": q,
-                   "prompt": G.prompt_text(q, docs), "response": ans}
+                   "prompt": G.prompt_text(q, docs, max_chars=100, max_docs=3),
+                   "response": ans}
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             f.flush()
             n += 1

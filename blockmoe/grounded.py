@@ -146,9 +146,10 @@ def gather_expanded(question, key, k_each=2):
     return [d for d, s in ranked] or docs
 
 
-def prompt_text(question, docs):
-    ctx = "\n\n".join("[%d] (%s) %s\n%s" % (i + 1, d["source"], d["title"], d["text"][:1200])
-                     for i, d in enumerate(docs))
+def prompt_text(question, docs, max_chars=1200, max_docs=None):
+    ds = docs[:max_docs] if max_docs else docs
+    ctx = "\n\n".join("[%d] (%s) %s\n%s" % (i + 1, d["source"], d["title"], d["text"][:max_chars])
+                      for i, d in enumerate(ds))
     return "Question: %s\n\nMaterial:\n%s\n\nAnswer:" % (question, ctx)
 
 
