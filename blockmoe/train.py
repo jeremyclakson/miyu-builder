@@ -171,9 +171,12 @@ def main():
         return 3
     c2i, V = build_vocab(all_texts)
     doms = sorted(data)
-    Xd, Yd = {}, {}
+    Xd, Yd, Xh, Yh = {}, {}, {}, {}
     for d in doms:
-        Xd[d], Yd[d] = encode(data[d], c2i, args.seqlen)
+        items = data[d]
+        k = max(1, len(items) // 5)          # 20% held out per domain
+        Xd[d], Yd[d] = encode(items[k:], c2i, args.seqlen)
+        Xh[d], Yh[d] = encode(items[:k], c2i, args.seqlen)
 
     # fixed block count (never derived from data) so checkpoints stay compatible
     # across runs; domains are mapped onto blocks with i % n_blocks.
@@ -226,6 +229,14 @@ def main():
     result["forgetting_delta"] = {d: round(after[d] - before[d], 4) for d in doms}
     result["block_sizes_mb"] = block_sizes_mb(store, n_blocks)
     result["resident"] = store.resident()
+    # heldout (never trained on) - honest generalization check
+    ho = {d: round(eval_loss(model, Xh[d], Yh[d]), 4) for d in doms}
+    tr = {d: round(eval_loss(model, Xd[d], Yd[d]), 4) for d in doms}
+    result["heldout_per_domain_loss"] = ho
+    result["train_per_domain_loss"] = tr
+    result["heldout_mean"] = round(sum(ho.values()) / len(ho), 4)
+    result["train_mean"] = round(sum(tr.values()) / len(tr), 4)
+    result["generalization_gap"] = round(result["heldout_mean"] - result["train_mean"], 4)
 
     if args.ckpt:
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(),
