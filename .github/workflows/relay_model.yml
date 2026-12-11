@@ -1,0 +1,42 @@
+name: Relay model shard (HF -> artifact)
+
+on:
+  workflow_dispatch:
+    inputs:
+      shard:
+        description: 'safetensors shard filename'
+        required: true
+        default: 'model-mtp.safetensors'
+
+permissions:
+  contents: read
+
+jobs:
+  relay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet huggingface_hub
+      - name: download shard from HF
+        env:
+          HF_ENDPOINT: https://hf-mirror.com
+          HF_HUB_DISABLE_XET: '1'
+          SHARD: ${{ inputs.shard }}
+        run: |
+          python - <<'PY'
+          import os
+          from huggingface_hub import hf_hub_download
+          repo='xtools-at/DeepSeek-V4-Pro-Qwen3.5-9B-UNCENSORED-heretic'
+          shard=os.environ['SHARD']
+          p=hf_hub_download(repo, shard, local_dir='dl')
+          print('downloaded', p, os.path.getsize(p))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: relay-${{ inputs.shard }}
+          path: dl/*.safetensors
+          if-no-files-found: error
