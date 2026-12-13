@@ -55,7 +55,8 @@ def encode_pairs(items, seqlen):
                 lab[i] = 0                 # mask prompt -> only answer tokens count
         X.append(ids[:-1])
         Y.append(lab)
-    return torch.tensor(X), torch.tensor(Y)
+    # explicit long dtype: torch.tensor([]) would default to float32 and crash embedding
+    return torch.tensor(X, dtype=torch.long), torch.tensor(Y, dtype=torch.long)
 
 
 def synth_domains(ndom=3, n=300, seed=0):
@@ -188,9 +189,10 @@ def main():
     Xd, Yd, Xh, Yh = {}, {}, {}, {}
     for d in doms:
         items = data[d]
-        k = max(1, len(items) // 5)          # 20% held out per domain
+        # keep at least one training item; tiny domains (API rate-limited) get no heldout
+        k = len(items) // 5 if len(items) >= 5 else 0
         Xd[d], Yd[d] = encode(items[k:], c2i, args.seqlen)
-        Xh[d], Yh[d] = encode(items[:k], c2i, args.seqlen)
+        Xh[d], Yh[d] = encode(items[:k] if k else items[-1:], c2i, args.seqlen)
 
     # fixed block count (never derived from data) so checkpoints stay compatible
     # across runs; domains are mapped onto blocks with i % n_blocks.
