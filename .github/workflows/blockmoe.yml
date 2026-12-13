@@ -33,12 +33,14 @@ jobs:
           NVIDIA_MODEL: moonshotai/kimi-k3.1-pro
         run: |
           set -e
+          MODE="--smoke"
           if [ -n "$NVIDIA_API_KEY" ]; then
-            python blockmoe/data_gen.py --out data.jsonl --per-domain 10 --max-total 48
-            MODE="--real data.jsonl"
+            python blockmoe/data_gen.py --out data.jsonl --per-domain 10 --max-total 48 || true
+            N=$(grep -c '"response"' data.jsonl || true)
+            if [ "$N" -gt 0 ]; then MODE="--real data.jsonl"; echo "using $N API samples";
+            else echo "API returned no samples; falling back to synthetic so the chain keeps training"; fi
           else
             echo "no NVIDIA_API_KEY secret; smoke with synthetic data"
-            MODE="--smoke"
           fi
           RESUME=""
           if [ -f blockmoe/ckpt.pt ]; then RESUME="--resume blockmoe/ckpt.pt"; fi
@@ -54,12 +56,18 @@ jobs:
             blockmoe/results.json
           if-no-files-found: error
       - name: chain next run (self-continuing until stopped)
-        if: success()
+        if: always() && !cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "${{ vars.BLOCKMOE_CHAIN }}" = "off" ]; then
             echo "chain disabled via repo variable BLOCKMOE_CHAIN=off"; exit 0
+          fi
+          # stop after 3 consecutive failed runs (avoid an infinite failure loop)
+          fails=$(gh run list -R "$GITHUB_REPOSITORY" -w blockmoe.yml -L 4 --json conclusion \
+                  -q '.[1:] | map(select(.=="failure")) | length' || echo 0)
+          if [ "${fails:-0}" -ge 3 ]; then
+            echo "3 consecutive failures; stopping chain"; exit 0
           fi
           gh workflow run blockmoe.yml -R "$GITHUB_REPOSITORY"
           echo "dispatched next run"
