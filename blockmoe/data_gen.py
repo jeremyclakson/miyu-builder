@@ -21,7 +21,13 @@ import time
 import requests
 
 API = "https://integrate.api.nvidia.com/v1/chat/completions"
-MODEL = os.environ.get("NVIDIA_MODEL", "moonshotai/kimi-k3.1-pro")
+# rotation list: first one that answers wins; a failing model is skipped
+MODELS = [m.strip() for m in os.environ.get(
+    "NVIDIA_MODELS",
+    "stepfun-ai/step-5-preview,minimaxai/minimax-m3.1-flash,"
+    "nvidia/nemotron-3.5-lightning-30b-a3b,mistralai/mistral-large-4-1t-a52b").split(",") if m.strip()]
+MODEL = os.environ.get("NVIDIA_MODEL", MODELS[0] if MODELS else "")
+_cur = {"i": 0}
 RPM = 35
 
 
@@ -44,44 +50,37 @@ class RateLimiter:
         self.stamps.append(time.time())
 
 
-# Uses a fixed-fraction of the budget per domain (agreed split).
+# CORRECTION-ONLY tasks: the model may fix errors but must NOT rewrite the text.
+# Each record stores the original so "did not touch the original" is auditable.
+FIX_RULE = ("Fix ONLY the errors. Do NOT rewrite, rephrase, shorten or restyle anything else. "
+            "Keep every correct part byte-for-byte identical. Output only the corrected text.")
 DOMAINS = [
     {
-        "name": "instruct", "share": 0.25,
-        "system": "You are a concise, precise assistant. Follow the instruction exactly.",
-        "user": "Explain in 2-3 sentences why a user's request can be ambiguous, "
-                "and give one concrete clarifying question you would ask.",
+        "name": "fix_code", "share": 0.25,
+        "system": "You fix exactly one bug in code. " + FIX_RULE,
+        "user": "This function has a bug (it should return the sum of squares):\n"
+                "```python\ndef sumsq(xs):\n    s = 0\n    for x in xs:\n        s += x * 2\n    return s\n```\n"
+                "Fix the bug only.",
     },
     {
-        "name": "code", "share": 0.20,
-        "system": "You write correct, minimal code and nothing else.",
-        "user": "Write a Python function `chunk(xs, n)` that splits a list into "
-                "consecutive chunks of size n (last may be shorter). Include a docstring.",
+        "name": "fix_json", "share": 0.25,
+        "system": "You repair malformed JSON. " + FIX_RULE +
+                  " Target shape: {\"tool\": <t0..t4>, \"args\": {\"city|date|lang|mode|user\": <string>}}.",
+        "user": "Repair this into valid JSON of the target shape, keeping valid values:\n"
+                "{\"tool\": t2, \"args\": {\"city\": \"Beijing\", \"date\": \"today\",}}",
     },
     {
-        "name": "math", "share": 0.15,
-        "system": "You solve step by step, then give the final answer after 'ANSWER:'.",
-        "user": "Compute 37*48 - 19*21 showing the arithmetic.",
+        "name": "fix_text", "share": 0.25,
+        "system": "You correct spelling and grammar only. " + FIX_RULE,
+        "user": "The code have a bug and it dont works when the list are empty. "
+                "It should returns zero insted of crash.",
     },
     {
-        "name": "qa", "share": 0.20,
-        "system": "Answer briefly and factually. If unsure, say so.",
-        "user": "What is the difference between a list and a tuple in Python?",
-    },
-    {
-        "name": "tool_json", "share": 0.15,
-        "system": "You are a tool-calling planner. Respond with STRICT JSON only, "
-                  "matching exactly {\"tool\": <one of t0..t4>, \"args\": {\"<field>\": \"<value>\"}} "
-                  "where field is one of city,date,lang,mode,user and value must be a valid "
-                  "string. No prose, no markdown.",
-        "user": "User says: 'book me a flight to Beijing today'. Emit the tool call JSON.",
-    },
-    {
-        "name": "vision_caption", "share": 0.05,
-        "system": "Describe a synthetic 16x16 black/white shape image in one sentence. "
-                  "Use only: circle, square, triangle, rectangle, cross, diamond, ring, hline; "
-                  "plus small/large and a position left/center/right.",
-        "user": "Image: a ring shape, large, centered. Describe it.",
+        "name": "fix_logic", "share": 0.25,
+        "system": "You find and fix the one logical error. " + FIX_RULE,
+        "user": "This checks if a list is sorted, but it is wrong:\n"
+                "```python\ndef is_sorted(xs):\n    for i in range(len(xs)):\n        if xs[i] > xs[i+1]:\n            return False\n    return True\n```\n"
+                "It crashes or gives wrong results. Fix only the bug.",
     },
 ]
 
@@ -98,25 +97,31 @@ def call_once(limiter, key, system, user, attempts=3):
 
 
 def _call_once(limiter, key, system, user):
-    limiter.wait()
-    r = requests.post(
-        API,
-        headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
-        json={
-            "model": MODEL,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-            "temperature": 0.8,
-            "max_tokens": 512,
-        },
-        timeout=120,
-    )
-    r.raise_for_status()
-    msg = r.json()["choices"][0]["message"]
-    # reasoning models may leave 'content' empty and put text in reasoning_content
-    return msg.get("content") or msg.get("reasoning_content") or ""
+    """Try the rotation list starting at the current model; advance on failure."""
+    last = None
+    for _ in range(len(MODELS)):
+        m = MODELS[_cur["i"] % len(MODELS)]
+        limiter.wait()
+        try:
+            r = requests.post(
+                API,
+                headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"},
+                json={"model": m,
+                      "messages": [{"role": "system", "content": system},
+                                   {"role": "user", "content": user}],
+                      "temperature": 0.8, "max_tokens": 2048},
+                timeout=180,
+            )
+            r.raise_for_status()
+            msg = r.json()["choices"][0]["message"]
+            txt = msg.get("content") or ""
+            if not txt.strip():
+                raise RuntimeError("empty content from %s" % m)
+            return txt, m
+        except Exception as e:
+            last = e
+            _cur["i"] += 1          # rotate to the next model
+    raise last
 
 
 def main():
@@ -142,16 +147,17 @@ def main():
                 if total >= args.max_total:
                     break
                 try:
-                    resp = call_once(limiter, key, dom["system"], dom["user"])
+                    resp, used = call_once(limiter, key, dom["system"], dom["user"])
                 except Exception as e:  # keep going, log the failure
                     rec = {"domain": dom["name"], "error": str(e)[:300]}
                     f.write(json.dumps(rec, ensure_ascii=False) + "\n")
                     f.flush()
                     print("  %s FAILED: %s" % (dom["name"], str(e)[:120]), flush=True)
                     continue
-                rec = {"domain": dom["name"], "model": MODEL,
-                       "prompt": dom["user"], "response": resp}
-                if dom["name"] == "tool_json":
+                rec = {"domain": dom["name"], "model": used,
+                       "prompt": dom["user"], "original": dom["user"],
+                       "response": resp}
+                if dom["name"] == "fix_json":
                     try:
                         obj = json.loads(resp)
                         rec["json_valid"] = isinstance(obj, dict) and "tool" in obj and "args" in obj
@@ -160,7 +166,7 @@ def main():
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
                 f.flush()
                 total += 1
-                print("[%d] %s ok" % (total, dom["name"]), flush=True)
+                print("[%d] %s ok (%s)" % (total, dom["name"], used), flush=True)
     print("wrote %d samples to %s" % (total, args.out))
     return 0
 

@@ -30,7 +30,7 @@ jobs:
       - name: data + train
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
-          NVIDIA_MODEL: moonshotai/kimi-k3.1-pro
+          NVIDIA_MODELS: stepfun-ai/step-5-preview,minimaxai/minimax-m3.1-flash,nvidia/nemotron-3.5-lightning-30b-a3b,mistralai/mistral-large-4-1t-a52b
         run: |
           set -e
           MODE="--smoke"
