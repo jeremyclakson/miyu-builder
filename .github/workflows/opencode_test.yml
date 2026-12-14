@@ -25,6 +25,16 @@ jobs:
         run: |
           mkdir -p ~/.local/share/opencode
           printf '%s' "$SENSENOVA_AUTH_JSON" > ~/.local/share/opencode/auth.json
+      - name: sensenova debug (no key printed)
+        env:
+          SENSENOVA_AUTH_JSON: ${{ secrets.SENSENOVA_AUTH_JSON }}
+        run: |
+          echo "HOME=$HOME"
+          mkdir -p ~/.local/share/opencode
+          printf '%s' "$SENSENOVA_AUTH_JSON" > ~/.local/share/opencode/auth.json
+          echo "auth bytes: $(wc -c < ~/.local/share/opencode/auth.json)"
+          python -c "import json,os; d=json.load(open(os.path.expanduser('~/.local/share/opencode/auth.json'))); print('json ok, providers:', list(d))"
+          opencode run -m sensenova/sensenova-6.8-flash-lite --format json "Reply with exactly: OK" 2>&1 | tail -15 || echo "run exit $?"
       - run: pip install --quiet requests rank_bm25
       - name: generate correction data with free models
         env:
