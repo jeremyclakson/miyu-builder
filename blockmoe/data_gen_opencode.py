@@ -22,7 +22,27 @@ from data_gen import DOMAINS
 MODELS = [m.strip() for m in os.environ.get(
     "OPENCODE_MODELS",
     "opencode/hy4-flash-free,opencode/big-pickle,opencode/nemotron-3.5-lightning-free,"
-    "opencode/glm-5.3-flash-free").split(",") if m.strip()]
+    "opencode/glm-5.3-flash-free,sensenova/sensenova-6.8-flash-lite").split(",") if m.strip()]
+
+BAD_START = ("please provide", "please paste", "i need", "i don't", "i do not",
+             "could you", "sure,", "here is", "here's", "explanation")
+
+
+def validate(dom, text):
+    """Reject weak-model non-answers so the rotation tries another model."""
+    t = (text or "").strip()
+    if len(t) < 8 or t.lower().startswith(BAD_START):
+        return False
+    if dom == "fix_json":
+        try:
+            import json as _j
+            _j.loads(t[t.find("{"): t.rfind("}") + 1])
+            return True
+        except Exception:
+            return False
+    if dom in ("fix_code", "fix_logic"):
+        return ("def " in t) or ("```" in t)
+    return True
 
 
 def _argv(model, prompt):
@@ -58,11 +78,14 @@ def _safe(s):
     return str(s).encode("ascii", "replace").decode()
 
 
-def call_rotating(prompt):
+def call_rotating(prompt, dom="fix_text"):
     last = None
     for m in MODELS:
         try:
-            return call(prompt, m), m
+            txt = call(prompt, m)
+            if not validate(dom, txt):
+                raise RuntimeError("output rejected by validator (%s)" % m)
+            return txt, m
         except Exception as e:
             last = e
             print("  model failed: %s" % _safe(str(e))[:100], flush=True)
@@ -84,7 +107,11 @@ def main():
                 try:
                     resp, used = call_rotating(
                         dom["system"] + "\n\n" + dom["user"] +
-                        "\n\nReturn ONLY the corrected text, no explanation.")
+                        "\n\nExample of the expected format:\n"
+                        "INPUT: <the text above>\nOUTPUT: <the same text with only the errors fixed>\n\n"
+                        "Now output ONLY the corrected text. No explanation, no preamble, "
+                        "do not ask for the input - it is already given above.",
+                        dom["name"])
                 except Exception as e:
                     f.write(json.dumps({"domain": dom["name"], "error": str(e)[:300]}, ensure_ascii=False) + "\n")
                     print("  %s FAILED: %s" % (dom["name"], _safe(str(e))[:100]), flush=True)
