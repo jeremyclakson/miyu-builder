@@ -1,0 +1,23 @@
+name: opencode free-model probe
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm i -g opencode-ai
+      - run: opencode --version || true
+      - name: list models
+        run: timeout 120 opencode models 2>&1 | head -60 || true
+      - name: try free model
+        run: |
+          timeout 180 opencode run "Reply with exactly: OK" 2>&1 | tail -20 || echo "run exit $?"
