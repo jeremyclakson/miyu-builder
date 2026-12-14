@@ -19,10 +19,16 @@ jobs:
         with:
           python-version: '3.11'
       - run: npm i -g opencode-ai
+      - name: configure sensenova auth
+        env:
+          SENSENOVA_AUTH_JSON: ${{ secrets.SENSENOVA_AUTH_JSON }}
+        run: |
+          mkdir -p ~/.local/share/opencode
+          printf '%s' "$SENSENOVA_AUTH_JSON" > ~/.local/share/opencode/auth.json
       - run: pip install --quiet requests rank_bm25
       - name: generate correction data with free models
         env:
-          OPENCODE_MODELS: opencode/hy4-flash-free,opencode/big-pickle,opencode/nemotron-3.5-lightning-free
+          OPENCODE_MODELS: sensenova/sensenova-6.8-flash-lite,opencode/hy4-flash-free
         run: |
           python blockmoe/data_gen_opencode.py --out oc_data.jsonl --per-domain 1 --max-total 3 || true
           python - <<'PY'

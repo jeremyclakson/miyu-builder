@@ -24,6 +24,13 @@ jobs:
         with:
           node-version: '20'
       - run: npm i -g opencode-ai
+      - name: configure sensenova auth
+        env:
+          SENSENOVA_AUTH_JSON: ${{ secrets.SENSENOVA_AUTH_JSON }}
+        run: |
+          mkdir -p ~/.local/share/opencode
+          printf '%s' "$SENSENOVA_AUTH_JSON" > ~/.local/share/opencode/auth.json
+          echo "auth written"
       - run: pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install --quiet requests rank_bm25
       - name: restore checkpoint from latest run
@@ -35,7 +42,7 @@ jobs:
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           NVIDIA_MODELS: stepfun-ai/step-5-preview,minimaxai/minimax-m3.1-flash,nvidia/nemotron-3.5-lightning-30b-a3b,mistralai/mistral-large-4-1t-a52b
-          OPENCODE_MODELS: opencode/hy4-flash-free,opencode/big-pickle,opencode/nemotron-3.5-lightning-free,opencode/glm-5.3-flash-free
+          OPENCODE_MODELS: opencode/hy4-flash-free,opencode/big-pickle,opencode/nemotron-3.5-lightning-free,opencode/glm-5.3-flash-free,sensenova/sensenova-6.8-flash-lite
         run: |
           set -e
           MODE="--smoke"
