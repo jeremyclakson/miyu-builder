@@ -101,6 +101,8 @@ def train_steps(model, X, Y, steps, opt, block=None, freeze_backbone=False,
         for p in model.parameters():
             p.requires_grad = True
     crit = nn.CrossEntropyLoss(ignore_index=0)
+    if steps <= 0:
+        return eval_loss(model, X, Y, block=block)
     losses = []
     for s in range(steps):
         idx = torch.randint(0, X.shape[0], (32,))

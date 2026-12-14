@@ -46,7 +46,7 @@ jobs:
         run: |
           set -e
           MODE="--smoke"
-          python blockmoe/data_gen_opencode.py --out data.jsonl --per-domain 3 --max-total 40 || true
+          python blockmoe/data_gen_opencode.py --out data.jsonl --per-domain 8 --max-total 64 || true
           N=$(grep -c '"response"' data.jsonl || true)
           if [ "$N" -eq 0 ] && [ -n "$NVIDIA_API_KEY" ]; then
             echo "opencode gave nothing; trying Nvidia rotation"
@@ -57,7 +57,7 @@ jobs:
           RESUME=""
           if [ -f blockmoe/ckpt.pt ]; then RESUME="--resume blockmoe/ckpt.pt"; fi
           python blockmoe/train.py $MODE --blocks 12 --top-k 1 --d 768 --ff 3072 --seqlen 128 \
-            --joint-steps 200 --block-steps 60 --router-steps 500 \
+            --joint-steps 80 --block-steps 200 --router-steps 600 \
             $RESUME --ckpt blockmoe/ckpt.pt --out blockmoe/results.json
           cat blockmoe/results.json
       - uses: actions/upload-artifact@v4
