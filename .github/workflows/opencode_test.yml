@@ -1,4 +1,4 @@
-name: opencode free-model probe
+name: opencode free-model data probe
 
 on:
   workflow_dispatch:
@@ -9,15 +9,28 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - run: npm i -g opencode-ai
-      - run: opencode --version || true
-      - name: list models
-        run: timeout 120 opencode models 2>&1 | head -60 || true
-      - name: try free model
+      - run: pip install --quiet rank_bm25
+      - name: generate correction data with free models
+        env:
+          OPENCODE_MODELS: opencode/hy4-flash-free,opencode/big-pickle,opencode/nemotron-3.5-lightning-free
         run: |
-          timeout 180 opencode run "Reply with exactly: OK" 2>&1 | tail -20 || echo "run exit $?"
+          python blockmoe/data_gen_opencode.py --out oc_data.jsonl --per-domain 1 --max-total 3 || true
+          python - <<'PY'
+          import json, os
+          if not os.path.exists('oc_data.jsonl'):
+              print('no output file'); raise SystemExit
+          for l in open('oc_data.jsonl', encoding='utf-8'):
+              r = json.loads(l)
+              print('---', r.get('domain'), r.get('model'))
+              print((r.get('response') or r.get('error'))[:400])
+          PY
