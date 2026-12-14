@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: npm i -g opencode-ai
-      - run: pip install --quiet rank_bm25
+      - run: pip install --quiet requests rank_bm25
       - name: generate correction data with free models
         env:
           OPENCODE_MODELS: opencode/hy4-flash-free,opencode/big-pickle,opencode/nemotron-3.5-lightning-free
