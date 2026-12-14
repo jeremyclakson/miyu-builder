@@ -68,7 +68,10 @@ def call_in(prompt, model, cwd, auto=False, timeout=600):
     return "".join(texts).strip(), r.returncode
 
 
-def call(prompt, model, timeout=300):
+_failed = set()
+
+
+def call(prompt, model, timeout=120):
     d = tempfile.mkdtemp(prefix="oc_")
     try:
         r = subprocess.run(_argv(model, prompt), cwd=d, capture_output=True,
@@ -94,8 +97,15 @@ def _safe(s):
 
 
 def call_rotating(prompt, dom="fix_text"):
+    """Try live models; a model that failed is skipped for the rest of the run
+    (so we don't pay its timeout on every sample). If all are cooling down,
+    clear the cooldown and try once more."""
     last = None
-    for m in MODELS:
+    order = [m for m in MODELS if m not in _failed]
+    if not order:
+        _failed.clear()
+        order = list(MODELS)
+    for m in order:
         try:
             txt = call(prompt, m)
             if not validate(dom, txt):
@@ -103,6 +113,7 @@ def call_rotating(prompt, dom="fix_text"):
             return txt, m
         except Exception as e:
             last = e
+            _failed.add(m)
             print("  model failed: %s" % _safe(str(e))[:100], flush=True)
     raise last
 
