@@ -38,6 +38,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh run download -R "$GITHUB_REPOSITORY" -n blockmoe-ckpt -D blockmoe/ || true
+      - name: plan next round (agent writes PLAN_next.json + HANDOFF.md)
+        env:
+          OPENCODE_MODELS: opencode/hy4-flash-free,opencode/big-pickle,opencode/nemotron-3.5-lightning-free,opencode/glm-5.3-flash-free,sensenova/sensenova-6.8-flash-lite
+        run: python blockmoe/planner_agent.py || true
       - name: data + train
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
@@ -45,8 +49,12 @@ jobs:
           OPENCODE_MODELS: opencode/hy4-flash-free,opencode/big-pickle,opencode/nemotron-3.5-lightning-free,opencode/glm-5.3-flash-free,sensenova/sensenova-6.8-flash-lite
         run: |
           set -e
+          if [ -f blockmoe/RESET ]; then
+            echo "planner requested reset: retrain from scratch"
+            rm -f blockmoe/ckpt.pt blockmoe/RESET
+          fi
           MODE="--smoke"
-          python blockmoe/data_gen_opencode.py --out data.jsonl --per-domain 8 --max-total 64 || true
+          python blockmoe/data_gen_opencode.py --out data.jsonl --per-domain 40 --max-total 200 || true
           N=$(grep -c '"response"' data.jsonl || true)
           if [ "$N" -eq 0 ] && [ -n "$NVIDIA_API_KEY" ]; then
             echo "opencode gave nothing; trying Nvidia rotation"
@@ -66,6 +74,8 @@ jobs:
           path: |
             blockmoe/ckpt.pt
             blockmoe/results.json
+            blockmoe/HANDOFF.md
+            blockmoe/PLAN_next.json
           if-no-files-found: error
       - name: chain next run (self-continuing until stopped)
         if: always() && !cancelled()
@@ -74,6 +84,9 @@ jobs:
         run: |
           if [ "${{ vars.BLOCKMOE_CHAIN }}" = "off" ]; then
             echo "chain disabled via repo variable BLOCKMOE_CHAIN=off"; exit 0
+          fi
+          if [ -f blockmoe/STOP ]; then
+            echo "STOP marker: $(cat blockmoe/STOP) - not chaining"; rm -f blockmoe/STOP; exit 0
           fi
           # stop after 3 consecutive failed runs (avoid an infinite failure loop)
           fails=$(gh run list -R "$GITHUB_REPOSITORY" -w blockmoe.yml -L 4 --json conclusion \

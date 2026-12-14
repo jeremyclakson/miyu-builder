@@ -45,12 +45,27 @@ def validate(dom, text):
     return True
 
 
-def _argv(model, prompt):
+def _argv(model, prompt, auto=False):
     exe = shutil.which("opencode") or "opencode"
-    base = ["run", "-m", model, "--format", "json", prompt]
+    base = ["run", "-m", model, "--format", "json"] + (["--auto"] if auto else []) + [prompt]
     if os.name == "nt" and exe.lower().endswith((".cmd", ".bat")):
         return ["cmd", "/c", exe] + base
     return [exe] + base
+
+
+def call_in(prompt, model, cwd, auto=False, timeout=600):
+    """Run opencode in a GIVEN directory (lets the agent edit files there)."""
+    r = subprocess.run(_argv(model, prompt, auto), cwd=cwd, capture_output=True,
+                       text=True, encoding="utf-8", errors="replace", timeout=timeout)
+    texts = []
+    for line in (r.stdout or "").splitlines():
+        try:
+            ev = json.loads(line)
+        except Exception:
+            continue
+        if ev.get("type") == "text":
+            texts.append(ev.get("part", {}).get("text", ""))
+    return "".join(texts).strip(), r.returncode
 
 
 def call(prompt, model, timeout=300):
@@ -98,10 +113,20 @@ def main():
     ap.add_argument("--per-domain", type=int, default=2)
     ap.add_argument("--max-total", type=int, default=20)
     args = ap.parse_args()
+    # domain plan written by planner.py (if any) instead of the hardcoded list
+    plan_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "PLAN_next.json")
+    if os.path.exists(plan_path):
+        plan = json.load(open(plan_path, encoding="utf-8"))
+        byname = {d["name"]: d for d in DOMAINS}
+        doms = [(byname[x["name"]], int(x.get("samples", args.per_domain)))
+                for x in plan.get("domains", []) if x.get("name") in byname]
+        print("using plan:", ", ".join("%s x%d" % (d["name"], c) for d, c in doms), flush=True)
+    else:
+        doms = [(d, args.per_domain) for d in DOMAINS]
     total = 0
     with open(args.out, "w", encoding="utf-8") as f:
-        for dom in DOMAINS:
-            for _ in range(args.per_domain):
+        for dom, count in doms:
+            for _ in range(count):
                 if total >= args.max_total:
                     break
                 try:
@@ -124,6 +149,10 @@ def main():
                 print("[%d] %s ok (%s)" % (total, dom["name"], used), flush=True)
                 time.sleep(1)
     print("wrote %d samples to %s" % (total, args.out))
+    if total == 0:
+        # quota/API exhausted: leave a marker so the relay stops instead of looping
+        open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "STOP"), "w").write(
+            "data generation produced 0 samples (quota or API failure)")
     return 0
 
 
