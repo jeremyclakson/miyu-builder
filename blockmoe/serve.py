@@ -47,6 +47,11 @@ class Chat(BaseModel):
     max_tokens: int = 64
 
 
+@app.get("/")
+def root():
+    return {"service": "kern", "ok": True, "port": os.environ.get("OPENI_SELF_PORT", "")}
+
+
 @app.get("/health")
 def health():
     return {"ok": True, "ckpt": os.environ.get("KERN_CKPT", ""), "device": "cpu"}
@@ -72,5 +77,6 @@ def chat(c: Chat):
 
 if __name__ == "__main__":
     import uvicorn
-    port = int(os.getenv("OPENI_SELF_PORT", os.getenv("PORT", "8082")))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    port = int(os.getenv("OPENI_SELF_PORT") or os.getenv("PORT") or "8082")
+    print("kern serve starting on 0.0.0.0:%d" % port, flush=True)
+    uvicorn.run(app, host="0.0.0.0", port=port, log_level="info")
