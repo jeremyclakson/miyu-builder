@@ -125,7 +125,7 @@ def train_router_multi(model, Xs, targets, steps, lr=3e-3):
         p.requires_grad = True
     opt = torch.optim.Adam(model.router.parameters(), lr=lr)
     X = torch.cat(Xs)
-    tgt = torch.cat([torch.full((x.shape[0],), t, dtype=torch.long) for x, t in zip(Xs, targets)])
+    tgt = torch.cat([torch.full((x.shape[0],), t, dtype=torch.long) for x, t in zip(Xs, targets)]).to(X.device)
     T = X.shape[1]
     for _ in range(steps):
         h = model.inp(model.emb(X) + model.pos(torch.arange(T)[None, :]))
@@ -164,6 +164,7 @@ def main():
     ap.add_argument("--joint-steps", type=int, default=150)
     ap.add_argument("--block-steps", type=int, default=60)
     ap.add_argument("--router-steps", type=int, default=120)
+    ap.add_argument("--device", default="auto")
     ap.add_argument("--resume", default=None)
     ap.add_argument("--ckpt", default=None)
     ap.add_argument("--out", default=None)
@@ -172,6 +173,11 @@ def main():
     random.seed(0)
     torch.manual_seed(0)
     torch.set_num_threads(4)
+    if args.device == "auto":
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    else:
+        device = torch.device(args.device)
+    print("device:", device, flush=True)
 
     if args.smoke:
         data = synth_domains(ndom=args.blocks, n=300)
@@ -195,12 +201,14 @@ def main():
         k = len(items) // 5 if len(items) >= 5 else 0
         Xd[d], Yd[d] = encode(items[k:], c2i, args.seqlen)
         Xh[d], Yh[d] = encode(items[:k] if k else items[-1:], c2i, args.seqlen)
+        Xd[d], Yd[d] = Xd[d].to(device), Yd[d].to(device)
+        Xh[d], Yh[d] = Xh[d].to(device), Yh[d].to(device)
 
     # fixed block count (never derived from data) so checkpoints stay compatible
     # across runs; domains are mapped onto blocks with i % n_blocks.
     n_blocks = args.blocks
     model = BlockMoE(V, d=args.d, ff=args.ff, n_blocks=n_blocks,
-                     top_k=args.top_k, maxlen=args.seqlen)
+                     top_k=args.top_k, maxlen=args.seqlen).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=3e-3)
     store = BlockStore(model.blocks, os.path.join(os.path.dirname(os.path.abspath(__file__)), "blocks"),
                        capacity=max(1, args.blocks // 2))
@@ -257,7 +265,8 @@ def main():
     result["generalization_gap"] = round(result["heldout_mean"] - result["train_mean"], 4)
 
     if args.ckpt:
-        torch.save({"model": model.state_dict(), "opt": opt.state_dict(),
+        torch.save({"model": {k: v.cpu() for k, v in model.state_dict().items()},
+                    "opt": opt.state_dict(),
                     "step": step + args.joint_steps + n_blocks * args.block_steps},
                    args.ckpt)
         result["checkpoint"] = args.ckpt
