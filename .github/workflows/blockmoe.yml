@@ -68,6 +68,12 @@ jobs:
             --joint-steps 80 --block-steps 200 --router-steps 600 \
             $RESUME --ckpt blockmoe/ckpt.pt --out blockmoe/results.json
           cat blockmoe/results.json
+      - name: executable eval (pass rate with repair)
+        continue-on-error: true
+        run: |
+          python blockmoe/eval_suite.py --ckpt blockmoe/ckpt.pt --samples 2 --repair-rounds 2 \
+            --out blockmoe/eval.json || true
+          cat blockmoe/eval.json || true
       - uses: actions/upload-artifact@v4
         with:
           name: blockmoe-ckpt
@@ -76,6 +82,7 @@ jobs:
             blockmoe/results.json
             blockmoe/HANDOFF.md
             blockmoe/PLAN_next.json
+            blockmoe/eval.json
           if-no-files-found: error
       - name: chain next run (self-continuing until stopped)
         if: always() && !cancelled()
