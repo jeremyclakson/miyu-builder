@@ -132,7 +132,7 @@ class BlockMoE(nn.Module):
         if force_block is None:
             topv, topi = probs.topk(self.top_k, dim=-1)       # B,k
         else:
-            topi = torch.full((B, 1), force_block, dtype=torch.long)
+            topi = torch.full((B, 1), force_block, dtype=torch.long, device=h.device)
             topv = torch.ones(B, 1)
         out = torch.zeros_like(h)
         for k in range(topi.shape[-1]):
@@ -153,7 +153,7 @@ class BlockMoE(nn.Module):
         """Fraction of sequences whose top-1 routed block == target_block."""
         with torch.no_grad():
             T = x.shape[1]
-            h = self.emb(x) + self.pos(torch.arange(T)[None, :])
+            h = self.emb(x) + self.pos(torch.arange(T, device=x.device)[None, :])
             h = self.inp(h)
             pred = self.router(h.mean(dim=1)).argmax(-1)
         return (pred == target_block).float().mean().item()

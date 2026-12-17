@@ -128,7 +128,7 @@ def train_router_multi(model, Xs, targets, steps, lr=3e-3):
     tgt = torch.cat([torch.full((x.shape[0],), t, dtype=torch.long) for x, t in zip(Xs, targets)]).to(X.device)
     T = X.shape[1]
     for _ in range(steps):
-        h = model.inp(model.emb(X) + model.pos(torch.arange(T)[None, :]))
+        h = model.inp(model.emb(X) + model.pos(torch.arange(T, device=X.device)[None, :]))
         logits = model.router(h.mean(dim=1))
         loss = F.cross_entropy(logits, tgt)
         opt.zero_grad()
