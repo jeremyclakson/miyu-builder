@@ -139,10 +139,12 @@ class BlockMoE(nn.Module):
             idx = topi[:, k]                            # B
             w = topv[:, k].view(B, 1, 1)                 # B,1,1
             for b in range(self.n_blocks):
-                mask = idx == b                         # B
-                if mask.any():
-                    y = self.blocks[b](h[mask])
-                    out[mask] = out[mask] + w[mask] * y
+                sel = (idx == b).nonzero().squeeze(1)    # B' (no boolean-mask scatter)
+                if sel.numel() == 0:
+                    continue
+                y = self.blocks[b](h.index_select(0, sel))
+                contrib = w.index_select(0, sel) * y
+                out.index_copy_(0, sel, out.index_select(0, sel) + contrib)
         h = h + out
         logits_out = self.head(self.ln(h))
         if return_route:
