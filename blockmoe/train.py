@@ -86,7 +86,7 @@ def load_real(path):
 
 
 def train_steps(model, X, Y, steps, opt, block=None, freeze_backbone=False,
-                log_every=0):
+                log_every=0, batch=32):
     model.train()
     if block is not None:
         for name, p in model.named_parameters():
@@ -105,7 +105,7 @@ def train_steps(model, X, Y, steps, opt, block=None, freeze_backbone=False,
         return eval_loss(model, X, Y, block=block)
     losses = []
     for s in range(steps):
-        idx = torch.randint(0, X.shape[0], (32,))
+        idx = torch.randint(0, X.shape[0], (min(batch, X.shape[0]),))
         xb, yb = X[idx], Y[idx]
         logits = model(xb, force_block=block)
         loss = crit(logits.reshape(-1, logits.shape[-1]), yb.reshape(-1))
@@ -165,6 +165,7 @@ def main():
     ap.add_argument("--block-steps", type=int, default=60)
     ap.add_argument("--router-steps", type=int, default=120)
     ap.add_argument("--device", default="auto")
+    ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--resume", default=None)
     ap.add_argument("--ckpt", default=None)
     ap.add_argument("--out", default=None)
@@ -236,7 +237,7 @@ def main():
     Yall = torch.cat([Yd[d] for d in doms])
 
     # ---- joint phase ----
-    lj = train_steps(model, Xall, Yall, args.joint_steps, opt)
+    lj = train_steps(model, Xall, Yall, args.joint_steps, opt, batch=args.batch)
     result["joint_loss"] = round(lj, 4)
 
     # ---- per-block phase: train one block on its domain, freeze backbone+others ----
@@ -247,7 +248,7 @@ def main():
         block_of[d] = b
         store.stage_in(b)
         train_steps(model, Xd[d], Yd[d], args.block_steps, opt, block=b,
-                    freeze_backbone=True)
+                    freeze_backbone=True, batch=args.batch)
         store.save(b)
     # one multi-domain router alignment after all blocks are trained
     train_router_multi(model, [Xd[d] for d in doms],
