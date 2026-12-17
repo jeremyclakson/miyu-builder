@@ -16,6 +16,7 @@ P = int(os.environ.get("RELAY_PORT", "16385"))
 
 def ask(payload, n=65536):
     s = socket.create_connection((H, P), 10)
+    s.settimeout(30)          # never block forever on a half-open tunnel
     s.sendall(payload)
     d = b""
     while not d.endswith(b"\n"):
