@@ -178,6 +178,11 @@ def main():
     else:
         device = torch.device(args.device)
     print("device:", device, flush=True)
+    if device.type not in ("cpu", "cuda"):
+        try:
+            import torch_br  # noqa: F401  registers the Biren/custom backend
+        except Exception as e:
+            print("warning: custom backend plugin not loaded:", str(e)[:80], flush=True)
 
     if args.smoke:
         data = synth_domains(ndom=args.blocks, n=300)
