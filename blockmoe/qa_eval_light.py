@@ -72,16 +72,27 @@ def main():
     import torch_br  # noqa: F401
     dev = torch.device("privateuseone")
     model = model.to(dev); model.eval()
+    ctx_path = "/tmp/code/kern/blockmoe/qa_contexts.json"
+    contexts = json.load(open(ctx_path, encoding="utf-8")) if os.path.exists(ctx_path) else {}
     rows = []
     for q, ans, word in FACTS:
-        out = answer(model, "Q: %s\nA:" % q)
-        ok = answered_ok(out, ans, word)
-        rows.append({"q": q, "out": out[:120], "ok": ok})
-        print("[%s] %s | %s" % ("OK " if ok else "no ", q[:50], repr(out[:60])), flush=True)
-    acc = sum(r["ok"] for r in rows) / len(rows)
-    print("BARE ACC %.3f (%d/%d)" % (acc, sum(r["ok"] for r in rows), len(rows)), flush=True)
+        bare = answer(model, "Q: %s\nA:" % q)
+        bok = answered_ok(bare, ans, word)
+        ctx = contexts.get(q, "")
+        rag = answer(model, "Context: %s\nQ: %s\nA:" % (ctx, q)) if ctx else ""
+        rok = answered_ok(rag, ans, word) if rag else False
+        rows.append({"q": q, "bare": bare[:120], "bare_ok": bok,
+                     "rag": rag[:120], "rag_ok": rok, "n_ctx": len(ctx)})
+        print("[bare %s / rag %s] %s | b=%r r=%r" %
+              ("OK" if bok else "no", "OK" if rok else "no", q[:40],
+               bare[:35], rag[:35]), flush=True)
+    bacc = sum(r["bare_ok"] for r in rows) / len(rows)
+    racc = sum(r["rag_ok"] for r in rows) / len(rows)
+    print("BARE ACC %.3f  RAG ACC %.3f (%d/%d)" %
+          (bacc, racc, sum(r["rag_ok"] for r in rows), len(rows)), flush=True)
     outp = "/tmp/qa_eval.json"
-    json.dump({"acc": acc, "rows": rows}, open(outp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+    json.dump({"bare_acc": bacc, "rag_acc": racc, "rows": rows},
+              open(outp, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
     print("wrote", outp)
 
 

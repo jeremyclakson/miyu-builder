@@ -26,12 +26,17 @@ from train import encode_pairs
 FACTS = None  # loaded from explore_hard to avoid circular import at parse time
 
 
-def load_data(path):
+def load_data(paths):
     items = []
-    for line in open(path, encoding="utf-8"):
-        r = json.loads(line)
-        if r.get("prompt") and r.get("response"):
-            items.append((r["prompt"], r["response"]))
+    for path in paths.split(","):
+        path = path.strip()
+        if not path:
+            continue
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                r = json.loads(line)
+                if r.get("prompt") and r.get("response"):
+                    items.append((r["prompt"], r["response"]))
     return items
 
 
