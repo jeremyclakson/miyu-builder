@@ -113,6 +113,7 @@ def main():
     ap.add_argument("--ckpt", default=os.path.join(HERE, "qa_ckpt.pt"))
     ap.add_argument("--out", default=os.path.join(HERE, "qa_eval.json"))
     ap.add_argument("--eval-only", action="store_true")
+    ap.add_argument("--no-eval", action="store_true")
     args = ap.parse_args()
 
     if args.device == "privateuseone":
@@ -140,6 +141,9 @@ def main():
     model = train(args, items, device)
     torch.save({"model": {k: v.cpu() for k, v in model.state_dict().items()}}, args.ckpt)
     print("saved", args.ckpt, flush=True)
+    if args.no_eval:
+        print("skip eval (--no-eval)", flush=True)
+        return
     model.eval()
     rows, acc = evaluate(model, device)
     json.dump({"acc": acc, "rows": rows}, open(args.out, "w", encoding="utf-8"), ensure_ascii=False, indent=2)
