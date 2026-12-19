@@ -57,7 +57,7 @@ def load_data(paths):
         path = path.strip()
         if not path or not os.path.exists(path):
             continue
-        with open(path, encoding="utf-8") as f:
+        with open(path, encoding="utf-8-sig") as f:
             for line in f:
                 r = json.loads(line)
                 if r.get("prompt") and r.get("response"):
