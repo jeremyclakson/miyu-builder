@@ -1,4 +1,5 @@
 ARRAY
+Akta-Vite
 Array
 Array factor
 Debugger
@@ -23,24 +24,33 @@ Haskell
 Haskell (disambiguation)
 Haskell (surname)
 Helm (package manager)
+Integration testing
 JSON
 James Haskell
 JavaScript
 Kubernetes
 LAMP (software bundle)
 List of JavaScript libraries
+List of unit testing frameworks
+Lives of the Most Excellent Painters, Sculptors, and Architects
 Microsoft SQL Server
 Mirantis
+Mockito
 Monty Python
 MySQL
 MySQL Cluster
 MySQL Workbench
 NoSQL
 Node.js
+Only Prettier
 OpenJS Foundation
 PANDAS
 Pandas (software)
+Pedro Vite
 Phased array
+Pretties
+Pretty
+Pytest
 Python
 Python (codename)
 Python (programming language)
@@ -51,12 +61,17 @@ SQL injection
 STRING
 Sails.js
 Saturn Vue
+Scoville scale
 Software testing
+Spyder (software)
 String
 String instrument
 String theory
 The Elixir
 The Exception
+The Pretty Reckless
+Unit testing
+Vite
 Vue
 Vue International
 Vue.js
