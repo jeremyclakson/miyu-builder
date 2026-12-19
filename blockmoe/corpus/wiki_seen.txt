@@ -1,5 +1,6 @@
 ARRAY
 Akta-Vite
+Apache Hadoop
 Array
 Array factor
 Debugger
@@ -40,8 +41,12 @@ Monty Python
 MySQL
 MySQL Cluster
 MySQL Workbench
+NPM
+NPM Group
 NoSQL
 Node.js
+Npm
+Npm left-pad incident
 Only Prettier
 OpenJS Foundation
 PANDAS
@@ -76,3 +81,6 @@ Vue
 Vue International
 Vue.js
 WebKit
+Yarn
+Yarn realisation
+Yarn weight
