@@ -36,27 +36,26 @@ jobs:
           set -e
           cd blockmoe
           # use REAL data committed to repo (StackExchange Q&A), no templates
-          DATA="seed_qa.jsonl"
-          [ -f seed_extract.jsonl ] && DATA="$DATA,seed_extract.jsonl"
+          DATA="seed_all.jsonl"
           RES=""
-          [ -f qa_cap_ckpt.pt ] && RES="--resume qa_cap_ckpt.pt"
-          python qa_train.py --device cpu --data "$DATA" \
-            --d 768 --ff 3072 --blocks 8 --seqlen 192 --batch 32 \
-            --steps 400 --lr 3e-3 --log-every 50 --no-eval \
-            --ckpt qa_cap_ckpt.pt 2>&1 | tail -20
+          [ -f fast_cap_ckpt.pt ] && RES="--resume fast_cap_ckpt.pt"
+          python fast_train.py --device cpu --data "$DATA" \
+            --d 512 --ff 1024 --blocks 8 --seqlen 192 --batch 32 \
+            --steps 300 --lr 3e-3 --log-every 50 \
+            --ckpt fast_cap_ckpt.pt 2>&1 | tail -20
 
-      - name: evaluate (fact QA + executable)
+      - name: evaluate (fact QA)
         continue-on-error: true
         run: |
           cd blockmoe
-          python qa_eval_light.py qa_cap_ckpt.pt > cap_eval.txt 2>&1 || true
+          python fast_eval.py fast_cap_ckpt.pt cpu > cap_eval.txt 2>&1 || true
           tail -25 cap_eval.txt || true
 
       - uses: actions/upload-artifact@v4
         with:
           name: capability-ckpt
           path: |
-            blockmoe/qa_cap_ckpt.pt
+            blockmoe/fast_cap_ckpt.pt
             blockmoe/cap_eval.txt
             blockmoe/ROADMAP.md
           if-no-files-found: error
