@@ -1,3 +1,8 @@
+Debugger
+Debugging
+Exception
+Exception handling
+Fair use
 Giant panda
 Git
 Git (disambiguation)
@@ -25,10 +30,13 @@ Python
 Python (codename)
 Python (programming language)
 Red panda
+Rubber duck debugging
 SQL
 SQL injection
 Sails.js
 Saturn Vue
+Software testing
+The Exception
 Vue
 Vue International
 Vue.js
