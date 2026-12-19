@@ -37,7 +37,7 @@ class BatchedMoE(nn.Module):
                 nn.init.kaiming_uniform_(self.W1[i], a=math.sqrt(5))
                 nn.init.kaiming_uniform_(self.W2[i], a=math.sqrt(5))
 
-    def forward(self, x):
+    def forward(self, x, return_aux=False):
         B, T = x.shape
         h = self.emb(x) + self.pos(torch.arange(T, device=x.device)[None, :])
         h = self.inp(h)
@@ -56,8 +56,15 @@ class BatchedMoE(nn.Module):
             b2e = self.b2[e]                                   # B, d
             o = torch.matmul(y, W2e.transpose(1, 2)) + b2e[:, None, :]  # B,T,d
             out = out + w * o
-        h = h + out
-        return self.head(self.ln(h))
+        logits = self.head(self.ln(h + out))
+        if return_aux:
+            # load-balancing aux loss: without it all sequences collapse onto
+            # ONE expert (measured: used 1/64), wasting the whole capacity.
+            imp = probs.mean(0)                                  # nb
+            load = torch.bincount(topi[:, 0], minlength=self.nb).float() / B
+            aux = self.nb * (imp * load).sum()
+            return logits, aux
+        return logits
 
 
 if __name__ == "__main__":
