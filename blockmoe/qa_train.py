@@ -45,24 +45,39 @@ def build_model(args, vocab=257):
                     top_k=1, maxlen=args.seqlen)
 
 
+LAST_STEP = [0]
+
+
 def train(args, items, device):
     X, Y = encode_pairs(items, args.seqlen)
     X, Y = X.to(device), Y.to(device)
     model = build_model(args).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr)
+    start_step = 0
+    if args.resume and os.path.exists(args.resume):
+        try:
+            ck = torch.load(args.resume, map_location="cpu")
+            model.load_state_dict(ck["model"])
+            if "opt" in ck:
+                opt.load_state_dict(ck["opt"])
+            start_step = ck.get("step", 0)
+            print("resumed from step %d" % start_step, flush=True)
+        except Exception as e:
+            print("resume failed (%s), training fresh" % str(e)[:100], flush=True)
     print("params=%d train=%d seqlen=%d" % (count_params(model), X.shape[0], args.seqlen), flush=True)
     crit = nn.CrossEntropyLoss(ignore_index=0)
     model.train()
     t0 = time.time()
-    for s in range(args.steps):
+    for s in range(start_step, start_step + args.steps):
         idx = torch.randint(0, X.shape[0], (min(args.batch, X.shape[0]),))
         xb, yb = X[idx], Y[idx]
         logits = model(xb)
         loss = crit(logits.reshape(-1, logits.shape[-1]), yb.reshape(-1))
         opt.zero_grad(); loss.backward(); opt.step()
+        LAST_STEP[0] = s + 1
         if s % args.log_every == 0:
             print("step %d loss %.4f (%.0fs)" % (s, loss.item(), time.time() - t0), flush=True)
-    return model
+    return model, opt, LAST_STEP[0]
 
 
 @torch.no_grad()
@@ -114,6 +129,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(HERE, "qa_eval.json"))
     ap.add_argument("--eval-only", action="store_true")
     ap.add_argument("--no-eval", action="store_true")
+    ap.add_argument("--resume", default=None)
     args = ap.parse_args()
 
     if args.device == "privateuseone":
@@ -138,8 +154,9 @@ def main():
 
     items = load_data(args.data)
     print("data items", len(items), flush=True)
-    model = train(args, items, device)
-    torch.save({"model": {k: v.cpu() for k, v in model.state_dict().items()}}, args.ckpt)
+    model, opt, step = train(args, items, device)
+    torch.save({"model": {k: v.cpu() for k, v in model.state_dict().items()},
+                "opt": opt.state_dict(), "step": step}, args.ckpt)
     print("saved", args.ckpt, flush=True)
     if args.no_eval:
         print("skip eval (--no-eval)", flush=True)

@@ -1,0 +1,75 @@
+name: Kern capability (durable, resumable, self-chaining)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: capability
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install --quiet requests rank_bm25 numpy
+
+      - name: restore checkpoint
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download -R "$GITHUB_REPOSITORY" -n capability-ckpt -D blockmoe/ || true
+
+      - name: train QA capability (resumable)
+        env:
+          RESUME: ${{ hashFiles('blockmoe/qa_cap_ckpt.pt') }}
+        run: |
+          set -e
+          cd blockmoe
+          # use REAL data committed to repo (StackExchange Q&A), no templates
+          DATA="seed_qa.jsonl"
+          [ -f seed_extract.jsonl ] && DATA="$DATA,seed_extract.jsonl"
+          RES=""
+          [ -f qa_cap_ckpt.pt ] && RES="--resume qa_cap_ckpt.pt"
+          python qa_train.py --device cpu --data "$DATA" \
+            --d 768 --ff 3072 --blocks 8 --seqlen 192 --batch 32 \
+            --steps 400 --lr 3e-3 --log-every 50 --no-eval \
+            --ckpt qa_cap_ckpt.pt 2>&1 | tail -20
+
+      - name: evaluate (fact QA + executable)
+        continue-on-error: true
+        run: |
+          cd blockmoe
+          python qa_eval_light.py qa_cap_ckpt.pt > cap_eval.txt 2>&1 || true
+          tail -25 cap_eval.txt || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capability-ckpt
+          path: |
+            blockmoe/qa_cap_ckpt.pt
+            blockmoe/cap_eval.txt
+            blockmoe/ROADMAP.md
+          if-no-files-found: error
+
+      - name: chain next
+        if: always() && !cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ vars.CAPABILITY_CHAIN }}" = "off" ]; then echo disabled; exit 0; fi
+          if [ -f blockmoe/STOP ]; then echo STOP; exit 0; fi
+          fails=$(gh run list -R "$GITHUB_REPOSITORY" -w capability.yml -L 4 --json conclusion \
+                  -q '.[1:] | map(select(.=="failure")) | length' || echo 0)
+          if [ "${fails:-0}" -ge 3 ]; then echo "3 fails, stop"; exit 0; fi
+          gh workflow run capability.yml -R "$GITHUB_REPOSITORY"
+          echo dispatched
