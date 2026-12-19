@@ -52,7 +52,8 @@ jobs:
         run: |
           cd blockmoe
           python fast_eval.py fast_cap_ckpt.pt cpu > cap_eval.txt 2>&1 || true
-          tail -25 cap_eval.txt || true
+          python gen_eval.py fast_cap_ckpt.pt >> cap_eval.txt 2>&1 || true
+          tail -35 cap_eval.txt || true
 
       - uses: actions/upload-artifact@v4
         with:
