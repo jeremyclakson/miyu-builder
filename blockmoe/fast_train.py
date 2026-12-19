@@ -122,6 +122,10 @@ def main():
 
     if a.device != "cpu":
         import torch_br  # noqa: F401
+    # thread sweet spot: 128-core box is SLOWER with all threads (contention).
+    # measured: nt=16 -> 0.594s, nt=64 -> 2.27s for the same model.
+    import os as _os
+    torch.set_num_threads(min(16, _os.cpu_count() or 4))
     dev = torch.device(a.device)
     print("device", dev, "dense" if a.dense else "scatter", flush=True)
 
