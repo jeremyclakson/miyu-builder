@@ -3,6 +3,12 @@ Akta-Vite
 Apache Hadoop
 Array
 Array factor
+Batch
+Batch processing
+C. J. Cron
+CRON-diet
+Cron
+Cron (disambiguation)
 Debugger
 Debugging
 Django
@@ -53,6 +59,7 @@ PANDAS
 Pandas (software)
 Pedro Vite
 Phased array
+Pinoy Big Brother: Otso
 Pretties
 Pretty
 Pytest
@@ -69,6 +76,7 @@ Saturn Vue
 Scoville scale
 Software testing
 Spyder (software)
+Star Wars: The Bad Batch
 String
 String instrument
 String theory
