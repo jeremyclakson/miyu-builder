@@ -3,6 +3,13 @@ Array
 Array factor
 Debugger
 Debugging
+Django
+Django Django
+Django Reinhardt
+Django Unchained
+Elixir
+Elixir (character)
+Elixir of life
 Exception
 Exception handling
 Fair use
@@ -12,8 +19,12 @@ Git (disambiguation)
 GitHub
 GitLab
 Harvester (HCI)
+Haskell
+Haskell (disambiguation)
+Haskell (surname)
 Helm (package manager)
 JSON
+James Haskell
 JavaScript
 Kubernetes
 LAMP (software bundle)
@@ -44,6 +55,7 @@ Software testing
 String
 String instrument
 String theory
+The Elixir
 The Exception
 Vue
 Vue International
