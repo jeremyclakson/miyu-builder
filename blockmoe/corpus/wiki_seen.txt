@@ -5,6 +5,10 @@ Array
 Array factor
 Batch
 Batch processing
+C
+C&C
+C++
+C-sharp
 C. J. Cron
 CRON-diet
 Cron
@@ -34,6 +38,8 @@ Helm (package manager)
 Integration testing
 JSON
 James Haskell
+Java
+Java (programming language)
 JavaScript
 Kubernetes
 LAMP (software bundle)
@@ -80,6 +86,7 @@ Star Wars: The Bad Batch
 String
 String instrument
 String theory
+Sun Microsystems
 The Elixir
 The Exception
 The Pretty Reckless
@@ -92,3 +99,4 @@ WebKit
 Yarn
 Yarn realisation
 Yarn weight
+Ç
