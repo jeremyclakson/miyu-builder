@@ -2,7 +2,7 @@ name: Harvest real data (incremental, durable)
 
 on:
   schedule:
-    - cron: '0 3 * * *'      # daily 03:00 UTC
+    - cron: '0 * * * *'      # hourly, 24h continuous
   workflow_dispatch:
 
 permissions:
