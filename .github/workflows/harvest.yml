@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: harvest
@@ -15,7 +16,7 @@ concurrency:
 jobs:
   harvest:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,3 +37,16 @@ jobs:
           for i in 1 2 3; do
             git pull --rebase origin main && git push && break || sleep 5
           done
+      - name: chain next (hourly, 24h continuous)
+        if: always() && !cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ vars.HARVEST_CHAIN }}" = "off" ]; then echo "chain off"; exit 0; fi
+          fails=$(gh run list -R "$GITHUB_REPOSITORY" -w harvest.yml -L 4 --json conclusion \
+                  -q '.[1:] | map(select(.=="failure")) | length' || echo 0)
+          if [ "${fails:-0}" -ge 3 ]; then echo "3 fails, stop"; exit 0; fi
+          echo "waiting ~55min before next harvest..."
+          sleep 3300
+          gh workflow run harvest.yml -R "$GITHUB_REPOSITORY"
+          echo dispatched
