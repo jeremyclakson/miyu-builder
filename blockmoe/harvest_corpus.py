@@ -58,6 +58,35 @@ def get(path, params, budget):
     return {}
 
 
+WIKI = "https://en.wikipedia.org/w/api.php"
+
+
+def wiki_search(topic, k=4):
+    try:
+        r = requests.get(WIKI, params={"action": "query", "list": "search",
+                         "srsearch": topic, "format": "json", "srlimit": k},
+                         headers=UA, timeout=20)
+        return [it["title"] for it in r.json().get("query", {}).get("search", [])]
+    except Exception:
+        return []
+
+
+def wiki_extract(title):
+    try:
+        r = requests.get(WIKI, params={"action": "query", "prop": "extracts",
+                         "explaintext": 1, "exsectionformat": "plain",
+                         "titles": title, "format": "json"}, headers=UA, timeout=20)
+        pages = r.json().get("query", {}).get("pages", {})
+        return " ".join(p.get("extract", "") for p in pages.values())
+    except Exception:
+        return ""
+
+
+def chunk_text(text, n=800):
+    text = re.sub(r"\s+", " ", text).strip()
+    return [text[i:i + n] for i in range(0, len(text), n) if len(text[i:i + n]) > 100]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-req", type=int, default=250)
@@ -109,13 +138,36 @@ def main():
             # a full pass over topics: stop this run (next run continues)
             break
         time.sleep(0.3)
+    # --- Wikipedia: no quota, big volume of REAL human text ---
+    wseen_p = os.path.join(a.outdir, "wiki_seen.txt")
+    wseen = set(open(wseen_p).read().split("\n")) if os.path.exists(wseen_p) else set()
+    wi = state.get("wiki_topic", 0)
+    nwiki = 0
+    for _ in range(10):
+        topic = TOPICS[wi % len(TOPICS)]
+        for title in wiki_search(topic, 4):
+            if not title or title in wseen:
+                continue
+            wseen.add(title)
+            text = wiki_extract(title)
+            for chunk in chunk_text(text, 800):
+                f.write(json.dumps({"domain": "doc", "prompt": "Topic: %s\n" % title,
+                                    "response": chunk, "source": "wiki:" + title},
+                                   ensure_ascii=False) + "\n")
+                nwiki += 1
+        wi += 1
+        time.sleep(0.2)
+    state["wiki_topic"] = wi
+    with open(wseen_p, "w") as sf:
+        sf.write("\n".join(sorted(wseen)))
+
     f.close()
     state["next_topic"] = ti
     json.dump(state, open(state_p, "w"))
     with open(seen_p, "w") as sf:
         sf.write("\n".join(str(x) for x in seen))
-    print("new pairs: %d | requests left: %d | api quota: %s | out: %s" %
-          (new, budget["left"], budget["quota"], os.path.basename(outp)))
+    print("new pairs: %d | wiki chunks: %d | requests left: %d | api quota: %s | out: %s" %
+          (new, nwiki, budget["left"], budget["quota"], os.path.basename(outp)))
 
 
 if __name__ == "__main__":
