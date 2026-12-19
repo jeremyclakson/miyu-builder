@@ -1,9 +1,17 @@
 Giant panda
+Git
+Git (disambiguation)
+GitHub
+GitLab
+Harvester (HCI)
+Helm (package manager)
 JSON
 JavaScript
+Kubernetes
 LAMP (software bundle)
 List of JavaScript libraries
 Microsoft SQL Server
+Mirantis
 Monty Python
 MySQL
 MySQL Cluster
