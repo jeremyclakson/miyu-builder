@@ -1,3 +1,6 @@
+ARRAY
+Array
+Array factor
 Debugger
 Debugging
 Exception
@@ -26,6 +29,7 @@ Node.js
 OpenJS Foundation
 PANDAS
 Pandas (software)
+Phased array
 Python
 Python (codename)
 Python (programming language)
@@ -33,9 +37,13 @@ Red panda
 Rubber duck debugging
 SQL
 SQL injection
+STRING
 Sails.js
 Saturn Vue
 Software testing
+String
+String instrument
+String theory
 The Exception
 Vue
 Vue International
