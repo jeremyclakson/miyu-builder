@@ -35,16 +35,16 @@ jobs:
         run: |
           set -e
           cd blockmoe
-          # REAL data only: seed files + everything the harvest workflow accumulated
-          DATA="seed_all.jsonl"
-          for f in corpus/*.jsonl; do [ -f "$f" ] && DATA="$DATA,$f"; done
-          N=$(echo "$DATA" | tr ',' '\n' | xargs -I{} cat {} 2>/dev/null | wc -l)
-          echo "training on $N real lines from: $DATA"
+          # REAL data only, deduped + quality-filtered
+          python filter_corpus.py
+          DATA="filtered.jsonl"
+          N=$(wc -l < filtered.jsonl)
+          echo "training on $N filtered real lines"
           RES=""
           [ -f fast_cap_ckpt.pt ] && RES="--resume fast_cap_ckpt.pt"
           python fast_train.py --device cpu --data "$DATA" \
             --d 1024 --ff 4096 --blocks 12 --seqlen 256 --batch 48 \
-            --steps 150 --lr 3e-3 --log-every 25 \
+            --steps 600 --lr 3e-3 --log-every 50 \
             --ckpt fast_cap_ckpt.pt 2>&1 | tail -20
 
       - name: evaluate (fact QA)
@@ -57,6 +57,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: capability-ckpt
+          retention-days: 2
           path: |
             blockmoe/fast_cap_ckpt.pt
             blockmoe/cap_eval.txt

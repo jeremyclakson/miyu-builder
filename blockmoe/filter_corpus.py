@@ -1,0 +1,98 @@
+# -*- coding: utf-8 -*-
+"""Dedupe + quality-filter the real corpus before training.
+
+- exact dedupe (hash of prompt+head of response)
+- near dup via MinHash + LSH banding (catches paraphrased/reposted items)
+- quality: length, alnum ratio, not error placeholders
+Writes blockmoe/filtered.jsonl and prints stats. No external deps.
+"""
+import glob
+import hashlib
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+NB, BAND = 32, 4          # 32 minhash values, 8 bands of 4
+
+
+def _h(b):
+    return int(hashlib.md5(b).hexdigest()[:8], 16)
+
+
+SEEDS = [_h(b"seed%d" % i) for i in range(NB)]
+
+
+def toks(s):
+    return re.findall(r"[a-z0-9]+", s.lower())
+
+
+def sig(t):
+    sh = set(" ".join(t[i:i + 5]) for i in range(max(1, len(t) - 4)))
+    if not sh:
+        return tuple([0] * NB)
+    return tuple(min(_h(("%d" % sd).encode() + x.encode()) % (1 << 31) for x in sh) for sd in SEEDS)
+
+
+def bands(sg):
+    return [tuple(sg[i:i + BAND]) for i in range(0, NB, BAND)]
+
+
+def quality(prompt, resp):
+    if len(resp) < 80:
+        return False
+    if len(prompt) < 5:
+        return False
+    alnum = sum(c.isalnum() for c in resp) / max(1, len(resp))
+    if alnum < 0.5:
+        return False
+    low = resp.lower()
+    for bad in ("fetch failed", "rate limit", "error 5", "captcha", "404 not found"):
+        if bad in low:
+            return False
+    return True
+
+
+def main():
+    files = sorted(glob.glob(os.path.join(HERE, "corpus", "*.jsonl")))
+    for extra in ("seed_all.jsonl", "seed_qa.jsonl", "seed_bulk.jsonl"):
+        p = os.path.join(HERE, extra)
+        if os.path.exists(p):
+            files.append(p)
+    seen_exact, seen_bands = set(), set()
+    kept = dup_e = dup_n = lowq = total = 0
+    out = open(os.path.join(HERE, "filtered.jsonl"), "w", encoding="utf-8")
+    for f in files:
+        for line in open(f, encoding="utf-8-sig"):
+            try:
+                r = json.loads(line)
+            except Exception:
+                continue
+            p, q = r.get("prompt", ""), r.get("response", "")
+            if not p or not q:
+                continue
+            total += 1
+            eh = _h((p + q[:200]).encode())
+            if eh in seen_exact:
+                dup_e += 1
+                continue
+            seen_exact.add(eh)
+            sg = sig(toks(p + " " + q))
+            bs = bands(sg)
+            if any(b in seen_bands for b in bs):
+                dup_n += 1
+                continue
+            seen_bands.update(bs)
+            if not quality(p, q):
+                lowq += 1
+                continue
+            out.write(json.dumps(r, ensure_ascii=False) + "\n")
+            kept += 1
+    out.close()
+    print("files=%d total=%d kept=%d dup_exact=%d dup_near=%d low_quality=%d"
+          % (len(files), total, kept, dup_e, dup_n, lowq))
+
+
+if __name__ == "__main__":
+    main()
