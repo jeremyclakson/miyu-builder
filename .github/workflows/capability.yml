@@ -35,8 +35,11 @@ jobs:
         run: |
           set -e
           cd blockmoe
-          # use REAL data committed to repo (StackExchange Q&A), no templates
+          # REAL data only: seed files + everything the harvest workflow accumulated
           DATA="seed_all.jsonl"
+          for f in corpus/*.jsonl; do [ -f "$f" ] && DATA="$DATA,$f"; done
+          N=$(echo "$DATA" | tr ',' '\n' | xargs -I{} cat {} 2>/dev/null | wc -l)
+          echo "training on $N real lines from: $DATA"
           RES=""
           [ -f fast_cap_ckpt.pt ] && RES="--resume fast_cap_ckpt.pt"
           python fast_train.py --device cpu --data "$DATA" \

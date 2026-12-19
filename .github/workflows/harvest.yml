@@ -1,0 +1,38 @@
+name: Harvest real data (incremental, durable)
+
+on:
+  schedule:
+    - cron: '0 3 * * *'      # daily 03:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: harvest
+  cancel-in-progress: false
+
+jobs:
+  harvest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install --quiet requests
+      - name: harvest incrementally
+        run: |
+          cd blockmoe
+          python harvest_corpus.py --max-req 250 2>&1 | tail -5
+      - name: commit corpus
+        run: |
+          git config user.name "kern-bot"
+          git config user.email "kern-bot@users.noreply.github.com"
+          git add blockmoe/corpus || true
+          if git diff --cached --quiet; then echo "no new data"; exit 0; fi
+          git commit -m "corpus: $(date -u +%Y%m%d_%H%M)" || true
+          for i in 1 2 3; do
+            git pull --rebase origin main && git push && break || sleep 5
+          done
