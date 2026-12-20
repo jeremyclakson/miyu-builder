@@ -1,4 +1,5 @@
 .io
+AMDgpu (Linux kernel module)
 ARRAY
 Akta-Vite
 Apache Hadoop
@@ -30,6 +31,7 @@ Cross-entropy
 Davies–Bouldin index
 Debugger
 Debugging
+Device driver
 Django
 Django Django
 Django Reinhardt
@@ -57,6 +59,7 @@ Helm (package manager)
 IO Interactive
 Igor Sysoev
 Infinite Jest
+Init
 Integration testing
 Io
 Io (moon)
@@ -70,6 +73,8 @@ JavaScript
 Jest (disambiguation)
 Joint Entrance Screening Test
 Joke
+Kernel (operating system)
+Kernel-level anti-cheat
 Keycloak
 Kubernetes
 LAMP (software bundle)
@@ -147,12 +152,15 @@ String
 String instrument
 String theory
 Sun Microsystems
+Systemd
+Systemd-boot
 The Elixir
 The Exception
 The Pretty Reckless
 The X-Files
 Torrent file
 Travis Oliphant
+Udev
 Unit testing
 Vacuum flask
 Vite
