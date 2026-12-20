@@ -3,6 +3,7 @@ ARRAY
 Akta-Vite
 Apache Hadoop
 Arab Spring
+Arena Condá
 Array
 Array factor
 Batch
@@ -15,11 +16,14 @@ C. J. Cron
 CRON-diet
 CUDA
 Caffè mocha
+Cesar Conda
 Comparison of regular expression engines
 Comparison of relational database management systems
 Concurrency
 Concurrency (road)
 Concurrent computing
+Conda
+Conda (package manager)
 Cron
 Cron (disambiguation)
 Cross-entropy
@@ -106,6 +110,10 @@ Performance
 Performance attribution
 Phased array
 Pinoy Big Brother: Otso
+Pip
+Pip (package manager)
+Pip Skid
+Pip Torrens
 PostgreSQL
 Pretties
 Pretty
