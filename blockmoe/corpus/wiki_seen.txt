@@ -11,9 +11,12 @@ C++
 C-sharp
 C. J. Cron
 CRON-diet
+CUDA
 Comparison of relational database management systems
 Cron
 Cron (disambiguation)
+Cross-entropy
+Davies–Bouldin index
 Debugger
 Debugging
 Django
@@ -37,6 +40,7 @@ Haskell (disambiguation)
 Haskell (surname)
 Helm (package manager)
 Integration testing
+Iris flower data set
 JSON
 James Haskell
 Java
@@ -63,10 +67,12 @@ NoSQL
 Node.js
 Npm
 Npm left-pad incident
+NumPy
 Only Prettier
 OpenJS Foundation
 PANDAS
 PHP
+Pandas (disambiguation)
 Pandas (software)
 Pedro Vite
 Phased array
@@ -89,6 +95,7 @@ SQL injection
 STRING
 Sails.js
 Saturn Vue
+Scikit-learn
 Scoville scale
 Software testing
 Spyder (software)
@@ -100,6 +107,7 @@ Sun Microsystems
 The Elixir
 The Exception
 The Pretty Reckless
+Travis Oliphant
 Unit testing
 Vite
 Vue
