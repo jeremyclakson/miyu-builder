@@ -14,6 +14,7 @@ C-sharp
 C. J. Cron
 CRON-diet
 CUDA
+Caffè mocha
 Comparison of regular expression engines
 Comparison of relational database management systems
 Concurrency
@@ -51,6 +52,7 @@ Haskell (surname)
 Helm (package manager)
 IO Interactive
 Igor Sysoev
+Infinite Jest
 Integration testing
 Io
 Io (moon)
@@ -61,6 +63,9 @@ Java
 Java (programming language)
 Java concurrency
 JavaScript
+Jest (disambiguation)
+Joint Entrance Screening Test
+Joke
 Keycloak
 Kubernetes
 LAMP (software bundle)
@@ -70,7 +75,10 @@ List of unit testing frameworks
 Lives of the Most Excellent Painters, Sculptors, and Architects
 Microsoft SQL Server
 Mirantis
+Mocha
+Mocha Dick
 Mockito
+Mokha
 MongoDB
 MongoDB Inc.
 Mongoose (MongoDB)
