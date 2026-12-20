@@ -92,6 +92,7 @@ GCC
 GFF Gulf Club Champions League
 GNU Compiler Collection
 Galactic algorithm
+General protection fault
 GeoJSON
 Giant panda
 Giovanni Arduino
@@ -113,6 +114,7 @@ HTML5
 HTTP
 HTTP 404
 HTTPS
+Handle leak
 Harvester (HCI)
 Haskell
 Haskell (disambiguation)
@@ -148,6 +150,7 @@ Kotlin (disambiguation)
 Kotlin Island
 Kubernetes
 LAMP (software bundle)
+Lapsed listener problem
 Leaning toothpick syndrome
 List of Arduino boards and compatible systems
 List of HTTP status codes
@@ -158,6 +161,8 @@ List of unit testing frameworks
 Lives of the Most Excellent Painters, Sculptors, and Architects
 Maatrubhumi: May War Rest in Peace
 Manuscript
+Memory leak
+Memory management
 Meshtastic
 Microdata (HTML)
 Microsoft SQL Server
@@ -194,6 +199,7 @@ OpenJS Foundation
 PANDAS
 PHP
 PHP (disambiguation)
+Page fault
 Pandas (disambiguation)
 Pandas (software)
 Panjer recursion
@@ -244,6 +250,7 @@ Rust
 Rust (disambiguation)
 Rust (fungus)
 Rust (programming language)
+Ryzen
 SPRING
 SQL
 SQL injection
@@ -258,8 +265,10 @@ Salesforce
 Saturn Vue
 Scikit-learn
 Scoville scale
+Segmentation fault
 Simultaneous multithreading
 Socket
+Socket A
 Socket AM4
 Software build
 Software testing
