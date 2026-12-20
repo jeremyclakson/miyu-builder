@@ -2,6 +2,7 @@
 ARRAY
 Akta-Vite
 Apache Hadoop
+Arab Spring
 Array
 Array factor
 Batch
@@ -31,10 +32,13 @@ Django Unchained
 Elixir
 Elixir (character)
 Elixir of life
+Erlenmeyer flask
 Exception
 Exception handling
+FLASK
 Fair use
 File
+Flask
 Giant panda
 Git
 Git (disambiguation)
@@ -110,6 +114,7 @@ Redis (company)
 Redis (disambiguation)
 Regular expression
 Rubber duck debugging
+SPRING
 SQL
 SQL injection
 STRING
@@ -118,6 +123,8 @@ Saturn Vue
 Scikit-learn
 Scoville scale
 Software testing
+Spring
+Spring Hill
 Spyder (software)
 Star Wars: The Bad Batch
 String
@@ -131,6 +138,7 @@ The X-Files
 Torrent file
 Travis Oliphant
 Unit testing
+Vacuum flask
 Vite
 Vue
 Vue International
