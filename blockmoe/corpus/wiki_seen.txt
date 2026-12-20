@@ -11,6 +11,7 @@ C++
 C-sharp
 C. J. Cron
 CRON-diet
+Comparison of relational database management systems
 Cron
 Cron (disambiguation)
 Debugger
@@ -49,6 +50,9 @@ Lives of the Most Excellent Painters, Sculptors, and Architects
 Microsoft SQL Server
 Mirantis
 Mockito
+MongoDB
+MongoDB Inc.
+Mongoose (MongoDB)
 Monty Python
 MySQL
 MySQL Cluster
@@ -62,10 +66,12 @@ Npm left-pad incident
 Only Prettier
 OpenJS Foundation
 PANDAS
+PHP
 Pandas (software)
 Pedro Vite
 Phased array
 Pinoy Big Brother: Otso
+PostgreSQL
 Pretties
 Pretty
 Pytest
@@ -73,6 +79,10 @@ Python
 Python (codename)
 Python (programming language)
 Red panda
+Redi
+Redis
+Redis (company)
+Redis (disambiguation)
 Rubber duck debugging
 SQL
 SQL injection
