@@ -1,8 +1,12 @@
 .io
 AMDgpu (Linux kernel module)
+API
+API (disambiguation)
+API key
 ARRAY
 Akta-Vite
 Apache Hadoop
+Apis
 Arab Spring
 Arena Condá
 Array
@@ -48,6 +52,7 @@ Facebook
 Fair use
 File
 Flask
+GeoJSON
 Giant panda
 Git
 Git (disambiguation)
@@ -60,6 +65,9 @@ Go-go dancing
 HTML
 HTML element
 HTML5
+HTTP
+HTTP 404
+HTTPS
 Harvester (HCI)
 Haskell
 Haskell (disambiguation)
@@ -74,6 +82,8 @@ Io
 Io (moon)
 Iris flower data set
 JSON
+JSON Web Token
+JSON-LD
 James Haskell
 Java
 Java (programming language)
@@ -88,6 +98,7 @@ Keycloak
 Kubernetes
 LAMP (software bundle)
 Leaning toothpick syndrome
+List of HTTP status codes
 List of JavaScript libraries
 List of unit testing frameworks
 Lives of the Most Excellent Painters, Sculptors, and Architects
