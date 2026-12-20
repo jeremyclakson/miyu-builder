@@ -31,6 +31,8 @@ C++
 C-sharp
 C. J. Cron
 CRON-diet
+CSS
+CSS hack
 CUDA
 Caffè mocha
 Calinski–Harabasz index
@@ -191,6 +193,10 @@ Python
 Python (codename)
 Python (programming language)
 ReDoS
+React
+React (software)
+React Media
+Reactance
 Recursion
 Recursion (computer science)
 Recursion (disambiguation)
@@ -261,6 +267,7 @@ Vivado
 Vue
 Vue International
 Vue.js
+Web colors
 Web performance
 Web server directory index
 Web storage
