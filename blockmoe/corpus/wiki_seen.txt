@@ -110,6 +110,7 @@ Iris flower data set
 JSON
 JSON Web Token
 JSON-LD
+Jack Ruby
 James Haskell
 Java
 Java (programming language)
@@ -157,11 +158,13 @@ Node.js
 Npm
 Npm left-pad incident
 NumPy
+October Rust
 Only Prettier
 Open Neural Network Exchange
 OpenJS Foundation
 PANDAS
 PHP
+PHP (disambiguation)
 Pandas (disambiguation)
 Pandas (software)
 Panjer recursion
@@ -169,6 +172,7 @@ Pedro Vite
 Performance
 Performance attribution
 Phased array
+Philippine peso
 PhpSQLiteAdmin
 Pinoy Big Brother: Otso
 Pip
@@ -197,6 +201,9 @@ Redis (company)
 Redis (disambiguation)
 Regular expression
 Rubber duck debugging
+Ruby
+Ruby Franke
+Ruby character
 Rust
 Rust (disambiguation)
 Rust (fungus)
@@ -255,6 +262,7 @@ Vue
 Vue International
 Vue.js
 Web performance
+Web server directory index
 Web storage
 WebKit
 Webpack
