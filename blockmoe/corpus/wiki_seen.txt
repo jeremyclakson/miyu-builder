@@ -138,9 +138,11 @@ Leaning toothpick syndrome
 List of Arduino boards and compatible systems
 List of HTTP status codes
 List of JavaScript libraries
+List of OAuth providers
 List of compilers
 List of unit testing frameworks
 Lives of the Most Excellent Painters, Sculptors, and Architects
+Maatrubhumi: May War Rest in Peace
 Meshtastic
 Microdata (HTML)
 Microsoft SQL Server
@@ -168,9 +170,11 @@ Node.js
 Npm
 Npm left-pad incident
 NumPy
+OAuth
 October Rust
 Only Prettier
 Open Neural Network Exchange
+OpenID
 OpenJS Foundation
 PANDAS
 PHP
@@ -200,6 +204,7 @@ Pytest
 Python
 Python (codename)
 Python (programming language)
+REST
 ReDoS
 React
 React (software)
@@ -214,6 +219,7 @@ Redis
 Redis (company)
 Redis (disambiguation)
 Regular expression
+Rest
 Rubber duck debugging
 Ruby
 Ruby Franke
@@ -232,6 +238,7 @@ SSH File Transfer Protocol
 SSh-39 and SSh-40
 STRING
 Sails.js
+Salesforce
 Saturn Vue
 Scikit-learn
 Scoville scale
@@ -265,6 +272,7 @@ Tmux
 Torrent file
 Tower of Babel
 Tox (Python testing wrapper)
+Travelers Rest
 Travis Oliphant
 Udev
 Unit testing
