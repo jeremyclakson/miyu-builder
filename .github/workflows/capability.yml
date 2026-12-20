@@ -43,8 +43,8 @@ jobs:
           RES=""
           [ -f fast_cap_ckpt.pt ] && RES="--resume fast_cap_ckpt.pt"
           python fast_train.py --device cpu --data "$DATA" \
-            --d 1024 --ff 4096 --blocks 12 --seqlen 256 --batch 48 \
-            --steps 600 --lr 3e-3 --log-every 50 \
+            --d 768 --ff 3072 --blocks 12 --seqlen 256 --batch 48 \
+            --steps 150 --lr 3e-3 --log-every 50 \
             --ckpt fast_cap_ckpt.pt 2>&1 | tail -20
 
       - name: evaluate (fact QA)

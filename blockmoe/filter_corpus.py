@@ -87,6 +87,13 @@ def main():
             if not quality(p, q):
                 lowq += 1
                 continue
+            # task-oriented mix: keep ALL qa/code, but only a fraction of raw
+            # doc passages (pure continuation text doesn't teach QA/coding).
+            dom = r.get("domain", "")
+            if dom == "doc":
+                import hashlib as _hl
+                if int(_hl.md5(p.encode()).hexdigest()[:2], 16) % 3 != 0:
+                    continue
             out.write(json.dumps(r, ensure_ascii=False) + "\n")
             kept += 1
     out.close()
