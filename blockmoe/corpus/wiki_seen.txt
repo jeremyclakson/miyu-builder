@@ -1,3 +1,4 @@
+.io
 ARRAY
 Akta-Vite
 Apache Hadoop
@@ -33,6 +34,7 @@ Elixir of life
 Exception
 Exception handling
 Fair use
+File
 Giant panda
 Git
 Git (disambiguation)
@@ -43,8 +45,11 @@ Haskell
 Haskell (disambiguation)
 Haskell (surname)
 Helm (package manager)
+IO Interactive
 Igor Sysoev
 Integration testing
+Io
+Io (moon)
 Iris flower data set
 JSON
 James Haskell
@@ -122,6 +127,8 @@ Sun Microsystems
 The Elixir
 The Exception
 The Pretty Reckless
+The X-Files
+Torrent file
 Travis Oliphant
 Unit testing
 Vite
@@ -133,4 +140,5 @@ WebKit
 Yarn
 Yarn realisation
 Yarn weight
+ZIP (file format)
 Ç
