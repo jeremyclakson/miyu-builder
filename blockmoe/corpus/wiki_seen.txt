@@ -9,9 +9,12 @@ Akta-Vite
 Apache Hadoop
 Apis
 Arab Spring
+Arduino
+Arduino Uno
 Arena Condá
 Array
 Array factor
+Assembly
 Async (album)
 Async/await
 Asynchrony
@@ -32,6 +35,7 @@ CUDA
 Caffè mocha
 Calinski–Harabasz index
 Cesar Conda
+CircuitPython
 Comparison of regular expression engines
 Comparison of relational database management systems
 Compiler
@@ -52,9 +56,14 @@ Django
 Django Django
 Django Reinhardt
 Django Unchained
+ESP32
+ESP8266
 Elixir
 Elixir (character)
 Elixir of life
+Embedded
+Embedded system
+Embedding
 Erlenmeyer flask
 Exception
 Exception handling
@@ -66,6 +75,7 @@ Flask
 GNU Compiler Collection
 GeoJSON
 Giant panda
+Giovanni Arduino
 Git
 Git (disambiguation)
 GitHub
@@ -114,11 +124,13 @@ Keycloak
 Kubernetes
 LAMP (software bundle)
 Leaning toothpick syndrome
+List of Arduino boards and compatible systems
 List of HTTP status codes
 List of JavaScript libraries
 List of compilers
 List of unit testing frameworks
 Lives of the Most Excellent Painters, Sculptors, and Architects
+Meshtastic
 Microdata (HTML)
 Microsoft SQL Server
 Mirantis
@@ -167,6 +179,7 @@ PostgreSQL
 Pretties
 Pretty
 Proxy server
+Punjab Legislative Assembly
 PyTorch
 PyTorch Lightning
 Pytest
@@ -220,6 +233,7 @@ Tensor Processing Unit
 TensorFlow
 TensorFlow Hub
 Terminal multiplexer
+The Assembly
 The Elixir
 The Exception
 The Graph
@@ -233,6 +247,7 @@ Tox (Python testing wrapper)
 Travis Oliphant
 Udev
 Unit testing
+Uttar Pradesh Legislative Assembly
 Vacuum flask
 Vite
 Vivado
@@ -243,6 +258,7 @@ Web performance
 Web storage
 WebKit
 Webpack
+Windows IoT
 Wing IDE
 Xilinx ISE
 Yarn
