@@ -69,6 +69,9 @@ Go
 Go go
 Go, Diego, Go!
 Go-go dancing
+Graph
+Graph (discrete mathematics)
+Graph theory
 HTML
 HTML element
 HTML5
@@ -140,6 +143,7 @@ PANDAS
 PHP
 Pandas (disambiguation)
 Pandas (software)
+Panjer recursion
 Pedro Vite
 Performance
 Performance attribution
@@ -161,6 +165,9 @@ Python
 Python (codename)
 Python (programming language)
 ReDoS
+Recursion
+Recursion (computer science)
+Recursion (disambiguation)
 Red panda
 Redi
 Redis
@@ -197,6 +204,7 @@ TensorFlow
 TensorFlow Hub
 The Elixir
 The Exception
+The Graph
 The Pretty Reckless
 The X-Files
 Torrent file
