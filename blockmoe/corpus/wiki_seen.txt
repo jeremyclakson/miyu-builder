@@ -17,6 +17,7 @@ C. J. Cron
 CRON-diet
 CUDA
 Caffè mocha
+Calinski–Harabasz index
 Cesar Conda
 Comparison of regular expression engines
 Comparison of relational database management systems
@@ -43,6 +44,7 @@ Erlenmeyer flask
 Exception
 Exception handling
 FLASK
+Facebook
 Fair use
 File
 Flask
@@ -113,6 +115,7 @@ Npm
 Npm left-pad incident
 NumPy
 Only Prettier
+Open Neural Network Exchange
 OpenJS Foundation
 PANDAS
 PHP
@@ -132,6 +135,8 @@ PostgreSQL
 Pretties
 Pretty
 Proxy server
+PyTorch
+PyTorch Lightning
 Pytest
 Python
 Python (codename)
@@ -168,6 +173,9 @@ String theory
 Sun Microsystems
 Systemd
 Systemd-boot
+Tensor Processing Unit
+TensorFlow
+TensorFlow Hub
 The Elixir
 The Exception
 The Pretty Reckless
@@ -187,5 +195,6 @@ WebKit
 Yarn
 Yarn realisation
 Yarn weight
+YouTube
 ZIP (file format)
 Ç
