@@ -14,6 +14,9 @@ CRON-diet
 CUDA
 Comparison of regular expression engines
 Comparison of relational database management systems
+Concurrency
+Concurrency (road)
+Concurrent computing
 Cron
 Cron (disambiguation)
 Cross-entropy
@@ -47,6 +50,7 @@ JSON
 James Haskell
 Java
 Java (programming language)
+Java concurrency
 JavaScript
 Keycloak
 Kubernetes
@@ -67,6 +71,7 @@ MySQL Cluster
 MySQL Workbench
 NPM
 NPM Group
+Network performance
 Nginx
 NoSQL
 Node.js
@@ -80,6 +85,8 @@ PHP
 Pandas (disambiguation)
 Pandas (software)
 Pedro Vite
+Performance
+Performance attribution
 Phased array
 Pinoy Big Brother: Otso
 PostgreSQL
@@ -121,6 +128,7 @@ Vite
 Vue
 Vue International
 Vue.js
+Web performance
 WebKit
 Yarn
 Yarn realisation
