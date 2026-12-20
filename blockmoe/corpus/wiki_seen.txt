@@ -51,6 +51,10 @@ Git
 Git (disambiguation)
 GitHub
 GitLab
+Go
+Go go
+Go, Diego, Go!
+Go-go dancing
 Harvester (HCI)
 Haskell
 Haskell (disambiguation)
@@ -135,6 +139,10 @@ Redis (company)
 Redis (disambiguation)
 Regular expression
 Rubber duck debugging
+Rust
+Rust (disambiguation)
+Rust (fungus)
+Rust (programming language)
 SPRING
 SQL
 SQL injection
