@@ -35,6 +35,14 @@ jobs:
         run: |
           set -e
           cd blockmoe
+          # Real full-scale data: stream a 2GB Wikipedia dump slice ONCE (adds ~100k articles).
+          # Only fetch if not already present, so later rounds skip the 2GB download.
+          if [ ! -f corpus/wiki_docs.jsonl ]; then
+            timeout 300 python fetch_dump.py --max-bytes 2000000000 --articles 100000 2>&1 | tail -5 || echo "DUMP_FETCH_FAILED"
+            [ -f /tmp/dump/wiki_docs.jsonl ] && cp /tmp/dump/wiki_docs.jsonl corpus/ || true
+          else
+            echo "wiki dump already present, skipping fetch"
+          fi
           # REAL data only, deduped + quality-filtered
           python filter_corpus.py
           DATA="filtered.jsonl"
