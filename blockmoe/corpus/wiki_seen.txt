@@ -11,6 +11,10 @@ Arab Spring
 Arena Condá
 Array
 Array factor
+Async (album)
+Async/await
+Asynchrony
+Backrooms (web series)
 Batch
 Batch processing
 C
@@ -25,6 +29,8 @@ Calinski–Harabasz index
 Cesar Conda
 Comparison of regular expression engines
 Comparison of relational database management systems
+Compiler
+Compiler-compiler
 Concurrency
 Concurrency (road)
 Concurrent computing
@@ -52,6 +58,7 @@ Facebook
 Fair use
 File
 Flask
+GNU Compiler Collection
 GeoJSON
 Giant panda
 Git
@@ -100,6 +107,7 @@ LAMP (software bundle)
 Leaning toothpick syndrome
 List of HTTP status codes
 List of JavaScript libraries
+List of compilers
 List of unit testing frameworks
 Lives of the Most Excellent Painters, Sculptors, and Architects
 Microdata (HTML)
