@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install --quiet requests rank_bm25 numpy
+      - run: pip install --quiet requests rank_bm25 numpy tokenizers
 
       - name: restore checkpoint
         continue-on-error: true
@@ -53,7 +53,9 @@ jobs:
           cd blockmoe
           python fast_eval.py fast_cap_ckpt.pt cpu > cap_eval.txt 2>&1 || true
           python gen_eval.py fast_cap_ckpt.pt >> cap_eval.txt 2>&1 || true
-          tail -35 cap_eval.txt || true
+          echo "=== BYTE vs BPE pretrain efficiency ===" >> cap_eval.txt
+          python -u token_pretrain.py >> cap_eval.txt 2>&1 || true
+          tail -45 cap_eval.txt || true
 
       - uses: actions/upload-artifact@v4
         with:
