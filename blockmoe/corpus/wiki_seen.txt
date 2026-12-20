@@ -69,6 +69,9 @@ Docker
 Docker (software)
 Docker (surname)
 Docker, Inc.
+Dynamic program analysis
+Dynamic programming
+Dynamic programming language
 ESP32
 ESP8266
 Elixir
@@ -134,11 +137,15 @@ Java (programming language)
 Java concurrency
 JavaScript
 Jest (disambiguation)
+JetBrains
 Joint Entrance Screening Test
 Joke
 Kernel (operating system)
 Kernel-level anti-cheat
 Keycloak
+Kotlin
+Kotlin (disambiguation)
+Kotlin Island
 Kubernetes
 LAMP (software bundle)
 Leaning toothpick syndrome
@@ -150,6 +157,7 @@ List of compilers
 List of unit testing frameworks
 Lives of the Most Excellent Painters, Sculptors, and Architects
 Maatrubhumi: May War Rest in Peace
+Manuscript
 Meshtastic
 Microdata (HTML)
 Microsoft SQL Server
@@ -259,6 +267,7 @@ Spring
 Spring Hill
 Spyder (software)
 Star Wars: The Bad Batch
+Stochastic dynamic programming
 String
 String instrument
 String theory
@@ -284,6 +293,8 @@ Tower of Babel
 Tox (Python testing wrapper)
 Travelers Rest
 Travis Oliphant
+TypeScript
+Typescript of the Second Origin
 Udev
 Unit testing
 Uttar Pradesh Legislative Assembly
