@@ -6,6 +6,7 @@ API (disambiguation)
 API key
 ARRAY
 Akta-Vite
+Algorithm
 Apache Hadoop
 Apis
 Arab Spring
@@ -33,6 +34,7 @@ C&C
 C++
 C-sharp
 C. J. Cron
+CMake
 CRON-diet
 CSS
 CSS hack
@@ -58,6 +60,7 @@ Davies–Bouldin index
 Debugger
 Debugging
 Device driver
+Dijkstra's algorithm
 Django
 Django Django
 Django Reinhardt
@@ -82,7 +85,10 @@ Facebook
 Fair use
 File
 Flask
+GCC
+GFF Gulf Club Champions League
 GNU Compiler Collection
+Galactic algorithm
 GeoJSON
 Giant panda
 Giovanni Arduino
@@ -97,6 +103,7 @@ Go-go dancing
 Graph
 Graph (discrete mathematics)
 Graph theory
+Gulf Cooperation Council
 HTML
 HTML element
 HTML5
@@ -206,6 +213,7 @@ Python (codename)
 Python (programming language)
 REST
 ReDoS
+ReStructuredText
 React
 React (software)
 React Media
@@ -245,6 +253,7 @@ Scoville scale
 Simultaneous multithreading
 Socket
 Socket AM4
+Software build
 Software testing
 Spring
 Spring Hill
@@ -268,6 +277,7 @@ The Graph
 The Library of Babel
 The Pretty Reckless
 The X-Files
+Time complexity
 Tmux
 Torrent file
 Tower of Babel
@@ -291,6 +301,7 @@ WebKit
 Webpack
 Windows IoT
 Wing IDE
+Xcode
 Xilinx ISE
 Yarn
 Yarn realisation
