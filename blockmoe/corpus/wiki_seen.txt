@@ -21,6 +21,7 @@ Backrooms (web series)
 Batch
 Batch processing
 Berkeley sockets
+Byobu (software)
 C
 C&C
 C++
@@ -88,6 +89,7 @@ Haskell (disambiguation)
 Haskell (surname)
 Helm (package manager)
 IO Interactive
+ITerm2
 Igor Sysoev
 Infinite Jest
 Init
@@ -190,6 +192,10 @@ SPRING
 SQL
 SQL injection
 SQLite
+SSH
+SSH (disambiguation)
+SSH File Transfer Protocol
+SSh-39 and SSh-40
 STRING
 Sails.js
 Saturn Vue
@@ -213,14 +219,17 @@ Temporal multithreading
 Tensor Processing Unit
 TensorFlow
 TensorFlow Hub
+Terminal multiplexer
 The Elixir
 The Exception
 The Graph
 The Library of Babel
 The Pretty Reckless
 The X-Files
+Tmux
 Torrent file
 Tower of Babel
+Tox (Python testing wrapper)
 Travis Oliphant
 Udev
 Unit testing
@@ -234,6 +243,7 @@ Web performance
 Web storage
 WebKit
 Webpack
+Wing IDE
 Xilinx ISE
 Yarn
 Yarn realisation
