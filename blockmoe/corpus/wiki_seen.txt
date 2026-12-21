@@ -192,6 +192,7 @@ Management by exception
 Manuscript
 Memory leak
 Memory management
+Memory protection
 Meshtastic
 Metal (API)
 Microdata (HTML)
@@ -219,6 +220,8 @@ NoSQL
 Node.js
 Npm
 Npm left-pad incident
+Null
+Null pointer
 NumPy
 OAuth
 October Rust
@@ -245,6 +248,7 @@ Pip
 Pip (package manager)
 Pip Skid
 Pip Torrens
+Pointer (computer programming)
 PostgreSQL
 Prettier Than Pink
 Pretties
