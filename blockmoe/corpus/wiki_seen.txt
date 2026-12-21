@@ -73,12 +73,15 @@ Due vite
 Dynamic program analysis
 Dynamic programming
 Dynamic programming language
+EMac
 ESLint
 ESP32
 ESP8266
+Editor war
 Elixir
 Elixir (character)
 Elixir of life
+Emacs
 Embedded
 Embedded system
 Embedding
@@ -93,6 +96,7 @@ Flask
 GCC
 GFF Gulf Club Champions League
 GNU Compiler Collection
+GNU Emacs
 Galactic algorithm
 General protection fault
 GeoJSON
@@ -312,6 +316,10 @@ Udev
 Unit testing
 Uttar Pradesh Legislative Assembly
 Vacuum flask
+Vim
+Vim (text editor)
+Vim Comedy Company
+Vim and Vigor
 Vite
 Vivado
 Vue
