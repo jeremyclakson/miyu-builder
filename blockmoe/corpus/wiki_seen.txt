@@ -311,6 +311,7 @@ Scala!!!
 Scikit-learn
 Scoville scale
 Segmentation fault
+Shor's algorithm
 Simultaneous multithreading
 Socket
 Socket A
