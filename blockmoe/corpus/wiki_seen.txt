@@ -11,6 +11,7 @@ Apache Hadoop
 Apis
 Arab Spring
 Arduino
+Arduino Nano
 Arduino Uno
 Arena Condá
 Array
@@ -161,6 +162,7 @@ Leaning toothpick syndrome
 Lint (software)
 List of Arduino boards and compatible systems
 List of HTTP status codes
+List of JavaScript engines
 List of JavaScript libraries
 List of OAuth providers
 List of compilers
