@@ -154,6 +154,7 @@ Io (moon)
 Io (mythology)
 Iris flower data set
 J. Walter Thompson
+JSLint
 JSON
 JSON Web Token
 JSON-LD
@@ -208,6 +209,7 @@ Microsoft SQL Server
 Mirantis
 Mocha
 Mocha Dick
+Mocha Uson
 Mockito
 Mokha
 MongoDB
