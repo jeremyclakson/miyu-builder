@@ -7,6 +7,7 @@ API key
 ARRAY
 Akta-Vite
 Algorithm
+Amazon Elastic Compute Cloud
 Angular
 Angular acceleration
 Angular diameter
