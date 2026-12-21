@@ -69,9 +69,11 @@ Docker
 Docker (software)
 Docker (surname)
 Docker, Inc.
+Due vite
 Dynamic program analysis
 Dynamic programming
 Dynamic programming language
+ESLint
 ESP32
 ESP8266
 Elixir
@@ -152,6 +154,7 @@ Kubernetes
 LAMP (software bundle)
 Lapsed listener problem
 Leaning toothpick syndrome
+Lint (software)
 List of Arduino boards and compatible systems
 List of HTTP status codes
 List of JavaScript libraries
@@ -215,6 +218,7 @@ Pip (package manager)
 Pip Skid
 Pip Torrens
 PostgreSQL
+Prettier Than Pink
 Pretties
 Pretty
 Proxy server
