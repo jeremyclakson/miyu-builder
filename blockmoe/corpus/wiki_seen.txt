@@ -91,6 +91,8 @@ ESP8266
 Editor war
 Elixir
 Elixir (character)
+Elixir (disambiguation)
+Elixir (programming language)
 Elixir of life
 Emacs
 Embedded
@@ -348,6 +350,7 @@ The Library of Babel
 The Pretty Reckless
 The Vue
 The X-Files
+Thread (computing)
 Time complexity
 Tmux
 Topological sorting
@@ -377,6 +380,7 @@ Web performance
 Web server directory index
 Web storage
 WebKit
+WebSocket
 Webpack
 Windows IoT
 Windows Task Scheduler
