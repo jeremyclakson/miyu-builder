@@ -7,6 +7,10 @@ API key
 ARRAY
 Akta-Vite
 Algorithm
+Angular
+Angular acceleration
+Angular diameter
+Angular momentum
 Apache Hadoop
 Apis
 Arab Spring
@@ -44,6 +48,7 @@ Caffè mocha
 Calinski–Harabasz index
 Cesar Conda
 CircuitPython
+Comparison of deep learning software
 Comparison of regular expression engines
 Comparison of relational database management systems
 Compiler
@@ -90,6 +95,7 @@ Embedding
 Erlenmeyer flask
 Exception
 Exception handling
+Express.js
 FLASK
 Facebook
 Fair use
@@ -162,6 +168,10 @@ LAMP (software bundle)
 Lapsed listener problem
 Leaning toothpick syndrome
 Lint (software)
+Linux
+Linux Mint
+Linux distribution
+Linux kernel
 List of Arduino boards and compatible systems
 List of HTTP status codes
 List of JavaScript engines
@@ -309,6 +319,7 @@ The Exception
 The Graph
 The Library of Babel
 The Pretty Reckless
+The Vue
 The X-Files
 Time complexity
 Tmux
