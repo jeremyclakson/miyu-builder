@@ -33,6 +33,7 @@ Batch
 Batch processing
 Berkeley sockets
 Big Bash League
+Bubble sort
 Byobu (software)
 C
 C&C
@@ -100,6 +101,7 @@ FLASK
 Facebook
 Fair use
 File
+File system
 Flask
 GCC
 GFF Gulf Club Champions League
@@ -302,6 +304,8 @@ Socket A
 Socket AM4
 Software build
 Software testing
+Sorting
+Sorting algorithm
 Spring
 Spring Hill
 Spyder (software)
@@ -330,6 +334,7 @@ The Vue
 The X-Files
 Time complexity
 Tmux
+Topological sorting
 Torrent file
 Tower of Babel
 Tox (Python testing wrapper)
