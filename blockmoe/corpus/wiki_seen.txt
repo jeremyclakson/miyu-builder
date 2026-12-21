@@ -159,6 +159,7 @@ Java
 Java (programming language)
 Java concurrency
 JavaScript
+JavaScript syntax
 Jest (disambiguation)
 JetBrains
 Joint Entrance Screening Test
