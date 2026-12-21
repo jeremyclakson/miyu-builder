@@ -44,6 +44,7 @@ C
 C&C
 C++
 C-sharp
+C.
 C. J. Cron
 CMake
 CRON-diet
@@ -177,6 +178,7 @@ Jest (disambiguation)
 JetBrains
 Joint Entrance Screening Test
 Joke
+Jonathan Swift
 Kelsey Hightower
 Kernel (operating system)
 Kernel-level anti-cheat
@@ -304,6 +306,7 @@ Rust
 Rust (disambiguation)
 Rust (fungus)
 Rust (programming language)
+Rust Belt
 Ryzen
 SPRING
 SQL
