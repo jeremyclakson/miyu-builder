@@ -157,6 +157,7 @@ Jest (disambiguation)
 JetBrains
 Joint Entrance Screening Test
 Joke
+Kelsey Hightower
 Kernel (operating system)
 Kernel-level anti-cheat
 Keycloak
@@ -185,6 +186,7 @@ Manuscript
 Memory leak
 Memory management
 Meshtastic
+Metal (API)
 Microdata (HTML)
 Microsoft SQL Server
 Mirantis
@@ -217,6 +219,7 @@ Only Prettier
 Open Neural Network Exchange
 OpenID
 OpenJS Foundation
+OpenResty
 PANDAS
 PHP
 PHP (disambiguation)
