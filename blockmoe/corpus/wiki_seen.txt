@@ -213,6 +213,7 @@ Memory leak
 Memory management
 Memory protection
 Meshtastic
+Meta Superintelligence Labs
 Metal (API)
 Microdata (HTML)
 Microsoft SQL Server
@@ -353,6 +354,7 @@ Systemd
 Systemd-boot
 Tamil Nadu Legislative Assembly
 Taylor Swift
+Teleport (software)
 Temporal multithreading
 Tensor Processing Unit
 TensorFlow
