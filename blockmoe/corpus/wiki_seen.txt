@@ -56,6 +56,7 @@ Conda (package manager)
 Cron
 Cron (disambiguation)
 Cross-entropy
+D'Andre Swift
 Dana Bash
 Davies–Bouldin index
 Debugger
@@ -132,6 +133,7 @@ ITerm2
 Igor Sysoev
 Infinite Jest
 Init
+Integrated development environment
 Integration testing
 Io
 Io (moon)
@@ -270,6 +272,7 @@ SSH (disambiguation)
 SSH File Transfer Protocol
 SSh-39 and SSh-40
 STRING
+SWIFT
 Sails.js
 Salesforce
 Saturn Vue
@@ -291,8 +294,10 @@ String
 String instrument
 String theory
 Sun Microsystems
+Swift
 Systemd
 Systemd-boot
+Taylor Swift
 Temporal multithreading
 Tensor Processing Unit
 TensorFlow
