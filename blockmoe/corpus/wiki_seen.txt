@@ -1,6 +1,7 @@
 .io
 AC power plugs and sockets
 AMDgpu (Linux kernel module)
+ANSI escape code
 API
 API (disambiguation)
 API key
@@ -349,6 +350,7 @@ The Elixir
 The Exception
 The Graph
 The Library of Babel
+The Pip
 The Pretty Reckless
 The Vue
 The X-Files
@@ -390,6 +392,7 @@ Wing IDE
 Xcode
 Xilinx ISE
 Yarn
+Yarn (disambiguation)
 Yarn realisation
 Yarn weight
 YouTube
