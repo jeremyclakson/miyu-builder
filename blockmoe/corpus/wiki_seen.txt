@@ -45,6 +45,7 @@ CRON-diet
 CSS
 CSS hack
 CUDA
+CURL
 Caffè mocha
 Calinski–Harabasz index
 Cesar Conda
@@ -250,6 +251,7 @@ Pip Skid
 Pip Torrens
 Pointer (computer programming)
 PostgreSQL
+PowerShell
 Prettier Than Pink
 Pretties
 Pretty
@@ -352,6 +354,7 @@ TypeScript
 Typescript of the Second Origin
 Udev
 Unit testing
+Uptime
 Uttar Pradesh Legislative Assembly
 Vacuum flask
 Vim
@@ -370,6 +373,7 @@ Web storage
 WebKit
 Webpack
 Windows IoT
+Windows Task Scheduler
 Wing IDE
 Xcode
 Xilinx ISE
