@@ -144,9 +144,12 @@ Integration testing
 Io
 Io (moon)
 Iris flower data set
+J. Walter Thompson
 JSON
 JSON Web Token
 JSON-LD
+JWT
+JWt (Java web toolkit)
 Jack Ruby
 James Haskell
 Java
@@ -182,6 +185,7 @@ List of compilers
 List of unit testing frameworks
 Lives of the Most Excellent Painters, Sculptors, and Architects
 Maatrubhumi: May War Rest in Peace
+Management by exception
 Manuscript
 Memory leak
 Memory management
