@@ -49,6 +49,7 @@ C. J. Cron
 CMake
 CRON-diet
 CSS
+CSS (band)
 CSS hack
 CUDA
 CURL
@@ -261,6 +262,7 @@ Performance
 Performance attribution
 Phased array
 Philippine peso
+PhpLiteAdmin
 PhpSQLiteAdmin
 Pinoy Big Brother: Otso
 Pip
@@ -327,6 +329,7 @@ Scala!!!
 Scikit-learn
 Scoville scale
 Segmentation fault
+Server Side Public License
 Shor's algorithm
 Simultaneous multithreading
 Socket
@@ -377,6 +380,7 @@ TypeScript
 Typescript of the Second Origin
 Udev
 Unit testing
+University of California, Berkeley
 Uptime
 Uttar Pradesh Legislative Assembly
 Vacuum flask
