@@ -171,6 +171,7 @@ Kotlin (disambiguation)
 Kotlin Island
 Kubernetes
 LAMP (software bundle)
+La Scala
 Lapsed listener problem
 Leaning toothpick syndrome
 Lint (software)
@@ -295,6 +296,9 @@ SWIFT
 Sails.js
 Salesforce
 Saturn Vue
+Scala
+Scala (programming language)
+Scala!!!
 Scikit-learn
 Scoville scale
 Segmentation fault
