@@ -22,6 +22,7 @@ Arduino Uno
 Arena Condá
 Array
 Array factor
+Artix Linux
 Assembly
 Async (album)
 Async/await
@@ -33,6 +34,7 @@ Backrooms (web series)
 Bash
 Bash (Unix shell)
 Batch
+Batch file
 Batch processing
 Berkeley sockets
 Big Bash League
@@ -52,6 +54,8 @@ CURL
 Caffè mocha
 Calinski–Harabasz index
 Cesar Conda
+Charlie Batch
+Chris Cron
 CircuitPython
 Comparison of deep learning software
 Comparison of regular expression engines
@@ -110,6 +114,7 @@ Fair use
 File
 File system
 Flask
+Free and open-source graphics device driver
 GCC
 GFF Gulf Club Champions League
 GNU Compiler Collection
@@ -198,6 +203,7 @@ List of compilers
 List of unit testing frameworks
 Lives of the Most Excellent Painters, Sculptors, and Architects
 Maatrubhumi: May War Rest in Peace
+Maharashtra Legislative Assembly
 Management by exception
 Manuscript
 Memory leak
@@ -339,6 +345,7 @@ Sun Microsystems
 Swift
 Systemd
 Systemd-boot
+Tamil Nadu Legislative Assembly
 Taylor Swift
 Temporal multithreading
 Tensor Processing Unit
