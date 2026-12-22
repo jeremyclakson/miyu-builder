@@ -156,6 +156,7 @@ HTML element
 HTML5
 HTTP
 HTTP 404
+HTTP cookie
 HTTP/3
 HTTPS
 Handle leak
@@ -285,6 +286,7 @@ Percent-encoding
 Performance
 Performance Rating
 Performance attribution
+Performance indicator
 Phased array
 Philippine peso
 PhpLiteAdmin
