@@ -71,6 +71,7 @@ Concurrency (road)
 Concurrent computing
 Conda
 Conda (package manager)
+Configuration file
 Cron
 Cron (disambiguation)
 Cross-entropy
@@ -191,6 +192,7 @@ Keycloak
 Kotlin
 Kotlin (disambiguation)
 Kotlin Island
+Kotlin-class destroyer
 Kubernetes
 LAMP (software bundle)
 La Scala
@@ -333,6 +335,7 @@ Salesforce
 Saturn Vue
 Scala
 Scala (programming language)
+Scala Sancta
 Scala!!!
 Scikit-learn
 Scoville scale
