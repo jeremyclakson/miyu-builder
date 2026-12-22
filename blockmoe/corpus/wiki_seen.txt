@@ -241,6 +241,7 @@ Multithreading
 Multithreading (computer architecture)
 Multiversion concurrency control
 MySQL
+MySQL AB
 MySQL Cluster
 MySQL Workbench
 NPM
@@ -318,6 +319,7 @@ Rest
 Reticulated python
 Rubber duck debugging
 Ruby
+Ruby (programming language)
 Ruby Franke
 Ruby character
 Rust
