@@ -79,6 +79,7 @@ Cron
 Cron (disambiguation)
 Cross-entropy
 D'Andre Swift
+D-Bus
 Dana Bash
 Dangling pointer
 Davies–Bouldin index
@@ -431,6 +432,7 @@ WebKit
 WebSocket
 Webpack
 Windows IoT
+Windows Registry
 Windows Task Scheduler
 Wing IDE
 Xcode
