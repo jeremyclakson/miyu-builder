@@ -162,6 +162,7 @@ HTTP cookie
 HTTP/3
 HTTPS
 Handle leak
+Hannah Conda
 Harvester (HCI)
 Haskell
 Haskell (disambiguation)
