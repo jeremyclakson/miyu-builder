@@ -80,6 +80,7 @@ Cron (disambiguation)
 Cross-entropy
 D'Andre Swift
 Dana Bash
+Dangling pointer
 Davies–Bouldin index
 Debugger
 Debugging
@@ -250,6 +251,7 @@ MySQL Workbench
 NPM
 NPM Group
 Network performance
+Network socket
 Next.js
 Nginx
 NoSQL
