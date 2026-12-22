@@ -25,6 +25,7 @@ Array factor
 Artix Linux
 Assembly
 Async (album)
+Async – Remodels
 Async/await
 Asynchrony
 BSON
@@ -232,6 +233,7 @@ Mongoose (MongoDB)
 Monty Python
 Multithreading
 Multithreading (computer architecture)
+Multiversion concurrency control
 MySQL
 MySQL Cluster
 MySQL Workbench
@@ -254,6 +256,7 @@ Open Neural Network Exchange
 OpenID
 OpenJS Foundation
 OpenResty
+Optimizing compiler
 PANDAS
 PHP
 PHP (disambiguation)
@@ -263,6 +266,7 @@ Pandas (software)
 Panjer recursion
 Pedro Vite
 Performance
+Performance Rating
 Performance attribution
 Phased array
 Philippine peso
