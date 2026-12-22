@@ -1,4 +1,5 @@
 .io
+.io games
 AC power plugs and sockets
 AMDgpu (Linux kernel module)
 ANSI escape code
@@ -380,6 +381,7 @@ Spyder (software)
 Star Wars: The Bad Batch
 Stochastic dynamic programming
 String
+String (computer science)
 String instrument
 String theory
 Sun Microsystems
