@@ -137,6 +137,7 @@ GNU Emacs
 Galactic algorithm
 General protection fault
 GeoJSON
+Gia Scala
 Giant panda
 Giovanni Arduino
 Git
