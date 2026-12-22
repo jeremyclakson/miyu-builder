@@ -1,17 +1,16 @@
 # -*- coding: utf-8 -*-
 """Fetch a REAL large-scale public corpus (Wikipedia full dump) in Actions.
 
-Goal: break the 5000-sample bottleneck. Wikipedia full dump is 26GB compressed
-and FREE. We stream-download a bounded slice, extract plaintext via bz2, and
-emit JSONL chunks that enter the existing filter/train pipeline.
-
-Run in GitHub Actions (good network, enough disk). Supports --max-bytes to cap
-the download and --out for incremental output.
+Streams a bounded slice of the free 26GB Wikipedia dump, parses it with a
+STREAMING XML parser (handles multi-line <text> and truncated bz2 tails), and
+emits JSONL chunks for the existing filter/train pipeline.
 """
 import argparse
 import bz2
+import json
 import os
-import sys
+import re
+import xml.etree.ElementTree as ET
 
 import requests
 
@@ -20,7 +19,6 @@ UA = {"User-Agent": "KernResearch/1.0 (local-first model research)"}
 
 
 def stream_download(url, max_bytes, out):
-    """Stream download with a byte cap. Returns bytes written."""
     r = requests.get(url, headers=UA, stream=True, timeout=60)
     r.raise_for_status()
     written = 0
@@ -35,41 +33,44 @@ def stream_download(url, max_bytes, out):
     return written
 
 
-def extract_texts(bz2_path, out, max_articles=200000):
-    """Parse bz2 XML dump into (title, text) JSONL. Lightweight regex parser."""
-    import json
-    import re
+def extract_texts(bz2_path, out, max_articles=100000):
+    """Streaming XML parse, tolerant of truncated bz2 tail."""
     n = 0
-    buf = b""
-    title, text = None, None
     fout = open(out, "w", encoding="utf-8")
-    with bz2.open(bz2_path, "rb") as f:
-        for line in f:
-            if b"<title>" in line:
-                m = re.search(rb"<title>(.*?)</title>", line)
-                title = m.group(1).decode("utf-8", "replace") if m else None
-            if b"<text" in line:
-                m = re.search(rb"<text[^>]*>(.*?)</text>", line, re.S)
-                text = m.group(1).decode("utf-8", "replace") if m else None
-                if title and text and len(text) > 200:
-                    text = re.sub(r"\s+", " ", text)[:1200]
+    ctx = ET.iterparse(bz2.open(bz2_path, "rb"), events=("end",))
+    try:
+        for _, elem in ctx:
+            if elem.tag.endswith("page"):
+                t = elem.find("{http://www.mediawiki.org/xml/export-0.11/}title")
+                if t is None:
+                    t = elem.find("title")
+                rev = elem.find("{http://www.mediawiki.org/xml/export-0.11/}revision")
+                if rev is None:
+                    rev = elem.find("revision")
+                txt = rev.find("{http://www.mediawiki.org/xml/export-0.11/}text") if rev is not None else None
+                if txt is None and rev is not None:
+                    txt = rev.find("text")
+                title = (t.text or "") if t is not None else ""
+                body = (txt.text or "") if txt is not None else ""
+                if len(body) > 200:
+                    body = re.sub(r"\s+", " ", body)[:1200]
                     fout.write(json.dumps({"domain": "doc", "prompt": "Topic: %s\n" % title,
-                                           "response": text, "source": "wiki_dump"},
+                                           "response": body, "source": "wiki_dump"},
                                           ensure_ascii=False) + "\n")
                     n += 1
-                    title = text = None
-                    if n >= max_articles:
-                        break
-            if n >= max_articles:
-                break
+                elem.clear()
+                if n >= max_articles:
+                    break
+    except (EOFError, OSError) as e:
+        print("  (truncated dump tail ignored: %s)" % str(e)[:60], flush=True)
     fout.close()
     return n
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--max-bytes", type=int, default=2_000_000_000)  # 2GB slice
-    ap.add_argument("--articles", type=int, default=100000)
+    ap.add_argument("--max-bytes", type=int, default=500_000_000)
+    ap.add_argument("--articles", type=int, default=50000)
     ap.add_argument("--workdir", default="/tmp/dump")
     a = ap.parse_args()
     os.makedirs(a.workdir, exist_ok=True)

@@ -38,7 +38,8 @@ jobs:
           # Real full-scale data: stream a 2GB Wikipedia dump slice ONCE (adds ~100k articles).
           # Only fetch if not already present, so later rounds skip the 2GB download.
           if [ ! -f corpus/wiki_docs.jsonl ]; then
-            timeout 300 python fetch_dump.py --max-bytes 2000000000 --articles 100000 2>&1 | tail -5 || echo "DUMP_FETCH_FAILED"
+            echo "=== FETCH WIKIPEDIA DUMP SLICE ==="
+            timeout 1500 python -u fetch_dump.py --max-bytes 500000000 --articles 50000 || echo "DUMP_FETCH_FAILED"
             [ -f /tmp/dump/wiki_docs.jsonl ] && cp /tmp/dump/wiki_docs.jsonl corpus/ || true
           else
             echo "wiki dump already present, skipping fetch"
