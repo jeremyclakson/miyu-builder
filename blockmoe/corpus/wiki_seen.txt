@@ -42,6 +42,7 @@ Big Bash League
 Bubble sort
 Byobu (software)
 C
+C (programming language)
 C POSIX library
 C&C
 C++
@@ -346,6 +347,8 @@ Simultaneous multithreading
 Socket
 Socket A
 Socket AM4
+Socket wrench
+Software aging
 Software build
 Software testing
 Sorting
