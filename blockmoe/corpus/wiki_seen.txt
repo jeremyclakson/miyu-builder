@@ -293,6 +293,7 @@ Pip
 Pip (package manager)
 Pip Skid
 Pip Torrens
+PlayStation Vue
 Pointer (computer programming)
 PostgreSQL
 PowerShell
@@ -313,6 +314,7 @@ ReStructuredText
 React
 React (software)
 React Media
+React Native
 Reactance
 Recursion
 Recursion (computer science)
