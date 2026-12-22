@@ -105,6 +105,7 @@ ESLint
 ESP32
 ESP8266
 Editor war
+Eliot Horowitz
 Elixir
 Elixir (character)
 Elixir (disambiguation)
@@ -411,6 +412,7 @@ TypeScript
 Typescript of the Second Origin
 Udev
 Unit testing
+Universally unique identifier
 University of California, Berkeley
 Uptime
 User-Managed Access
