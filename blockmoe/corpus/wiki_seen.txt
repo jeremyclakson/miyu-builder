@@ -10,9 +10,11 @@ Akta-Vite
 Algorithm
 Amazon Elastic Compute Cloud
 Angular
+Angular (web framework)
 Angular acceleration
 Angular diameter
 Angular momentum
+Angular velocity
 Apache Hadoop
 Apis
 Arab Spring
