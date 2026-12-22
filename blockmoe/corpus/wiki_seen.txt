@@ -271,6 +271,7 @@ Pandas (disambiguation)
 Pandas (software)
 Panjer recursion
 Pedro Vite
+Percent-encoding
 Performance
 Performance Rating
 Performance attribution
@@ -314,6 +315,7 @@ Redis (company)
 Redis (disambiguation)
 Regular expression
 Rest
+Reticulated python
 Rubber duck debugging
 Ruby
 Ruby Franke
@@ -388,6 +390,7 @@ The X-Files
 Thread (computing)
 Time complexity
 Tmux
+Toit
 Topological sorting
 Torrent file
 Tower of Babel
