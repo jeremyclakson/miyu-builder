@@ -91,6 +91,7 @@ Docker
 Docker (software)
 Docker (surname)
 Docker, Inc.
+Doom Emacs
 Due vite
 Dynamic program analysis
 Dynamic programming
@@ -235,6 +236,7 @@ MongoDB
 MongoDB Inc.
 Mongoose (MongoDB)
 Monty Python
+Mr. Pip
 Multithreading
 Multithreading (computer architecture)
 Multiversion concurrency control
