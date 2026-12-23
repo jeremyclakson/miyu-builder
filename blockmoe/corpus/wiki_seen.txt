@@ -431,6 +431,7 @@ Travis Oliphant
 TypeScript
 Typescript of the Second Origin
 Udev
+Uniform Resource Identifier
 Unit root test
 Unit testing
 Universally unique identifier
