@@ -119,6 +119,7 @@ Embedded system
 Embedding
 Epstein files
 Erlenmeyer flask
+Etcd
 Etruscan civilization
 Exception
 Exception handling
@@ -314,6 +315,7 @@ Pytest
 Python
 Python (codename)
 Python (programming language)
+RE2 (software)
 REST
 ReDoS
 ReStructuredText
