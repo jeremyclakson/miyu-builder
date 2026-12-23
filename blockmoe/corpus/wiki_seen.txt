@@ -68,6 +68,7 @@ Cesar Conda
 Charlie Batch
 Chris Cron
 CircuitPython
+Comparison of command shells
 Comparison of deep learning software
 Comparison of regular expression engines
 Comparison of relational database management systems
@@ -372,6 +373,7 @@ Scikit-learn
 Scoville scale
 Segmentation fault
 Server Side Public License
+SharePoint
 Shor's algorithm
 Silver Spring
 Simultaneous multithreading
