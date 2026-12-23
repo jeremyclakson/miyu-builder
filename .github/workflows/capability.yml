@@ -5,7 +5,7 @@ on:
 
 permissions:
   actions: write
-  contents: read
+  contents: write
 
 concurrency:
   group: capability
@@ -40,7 +40,16 @@ jobs:
           if [ ! -f corpus/wiki_docs.jsonl ]; then
             echo "=== FETCH WIKIPEDIA DUMP SLICE ==="
             timeout 1500 python -u fetch_dump.py --max-bytes 500000000 --articles 50000 || echo "DUMP_FETCH_FAILED"
-            [ -f /tmp/dump/wiki_docs.jsonl ] && cp /tmp/dump/wiki_docs.jsonl corpus/ || true
+            if [ -f /tmp/dump/wiki_docs.jsonl ]; then
+              cp /tmp/dump/wiki_docs.jsonl corpus/
+              cd ..
+              git config user.name "kern-bot"
+              git config user.email "kern-bot@users.noreply.github.com"
+              git add blockmoe/corpus/wiki_docs.jsonl
+              git commit -m "wiki dump slice (39774 articles)" || true
+              for i in 1 2 3; do git pull --rebase origin main && git push && break || sleep 5; done
+              cd blockmoe
+            fi
           else
             echo "wiki dump already present, skipping fetch"
           fi
