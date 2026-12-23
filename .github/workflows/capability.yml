@@ -75,7 +75,9 @@ jobs:
           timeout 300 python -u token_pretrain.py 2>&1 | tee -a cap_eval.txt || echo "TOKEN_TEST_TIMEOUT_OR_FAIL"
           echo "=== RECURRENT MoE: test-time compute A/B ==="
           timeout 600 python -u recurrent_test.py 2>&1 | tee -a cap_eval.txt || echo "RECURRENT_TIMEOUT_OR_FAIL"
-          tail -55 cap_eval.txt || true
+          echo "=== APPEND-ONLY MEMORY (structural zero forgetting, real corpus) ==="
+          timeout 600 python -u append_main.py 2>&1 | tee -a cap_eval.txt || echo "APPEND_TIMEOUT_OR_FAIL"
+          tail -70 cap_eval.txt || true
 
       - uses: actions/upload-artifact@v4
         with:
