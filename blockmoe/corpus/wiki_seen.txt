@@ -59,6 +59,7 @@ CPU socket
 CRON-diet
 CSS
 CSS (band)
+CSS Virginia
 CSS hack
 CUDA
 CURL
@@ -85,6 +86,7 @@ Cron (disambiguation)
 Cross-entropy
 D'Andre Swift
 D-Bus
+D. Richard Hipp
 Dana Bash
 Dangling pointer
 Davies–Bouldin index
