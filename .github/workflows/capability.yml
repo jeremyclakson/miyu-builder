@@ -27,7 +27,10 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh run download -R "$GITHUB_REPOSITORY" -n capability-ckpt -D blockmoe/ || true
+        run: |
+          rm -rf /tmp/ckpt_in
+          gh run download -R "$GITHUB_REPOSITORY" -n capability-ckpt -D /tmp/ckpt_in || true
+          [ -f /tmp/ckpt_in/sparse_clean_ckpt.pt ] && cp /tmp/ckpt_in/sparse_clean_ckpt.pt blockmoe/ || true
 
       - name: train QA capability (resumable)
         env:
@@ -53,25 +56,35 @@ jobs:
           else
             echo "wiki dump already present, skipping fetch"
           fi
-          # REAL data only, deduped + quality-filtered
+          # REAL data only, deduped + quality-filtered, FIXED heldout isolated
           python filter_corpus.py
-          DATA="filtered.jsonl"
-          N=$(wc -l < filtered.jsonl)
-          echo "training on $N filtered real lines"
+          python make_heldout.py
+          if [ -f heldout_fixed.jsonl ] && ! git ls-files --error-unmatch heldout_fixed.jsonl >/dev/null 2>&1; then
+            cd ..
+            git config user.name "kern-bot"
+            git config user.email "kern-bot@users.noreply.github.com"
+            git add blockmoe/heldout_fixed.jsonl
+            git commit -m "freeze fixed heldout set (isolated from training)" || true
+            for i in 1 2 3; do git pull --rebase origin main && git push && break || sleep 5; done
+            cd blockmoe
+          fi
+          DATA="train_clean.jsonl"
+          N=$(wc -l < "$DATA")
+          echo "training on $N clean real lines (fixed heldout excluded)"
           RES=""
-          [ -f sparse_cap_ckpt.pt ] && RES="--resume sparse_cap_ckpt.pt"
+          [ -f sparse_clean_ckpt.pt ] && RES="--resume sparse_clean_ckpt.pt"
           # SPARSE top-1 dispatch: capacity grows via experts, per-token compute
           # stays ~constant (weak machine runs). 24 experts, only 1 computed/token.
           python sparse_main.py --device cpu --data "$DATA" \
             --d 768 --ff 3072 --blocks 24 --seqlen 192 --batch 32 \
             --steps 300 --lr 3e-3 --aux 0.05 --log-every 50 $RES \
-            --ckpt sparse_cap_ckpt.pt 2>&1 | tail -20
+            --ckpt sparse_clean_ckpt.pt 2>&1 | tail -20
 
       - name: evaluate (fact QA)
         continue-on-error: true
         run: |
           cd blockmoe
-          python sparse_eval.py sparse_cap_ckpt.pt > cap_eval.txt 2>&1 || true
+          python sparse_eval.py sparse_clean_ckpt.pt > cap_eval.txt 2>&1 || true
           echo "=== BYTE vs BPE pretrain efficiency ==="
           timeout 300 python -u token_pretrain.py 2>&1 | tee -a cap_eval.txt || echo "TOKEN_TEST_TIMEOUT_OR_FAIL"
           echo "=== RECURRENT MoE: test-time compute A/B ==="
@@ -85,7 +98,7 @@ jobs:
           name: capability-ckpt
           retention-days: 2
           path: |
-            blockmoe/sparse_cap_ckpt.pt
+            blockmoe/sparse_clean_ckpt.pt
             blockmoe/cap_eval.txt
             blockmoe/ROADMAP.md
           if-no-files-found: error

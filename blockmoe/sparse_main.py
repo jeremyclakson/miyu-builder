@@ -153,7 +153,15 @@ def main():
     print("device", dev, flush=True)
 
     items = load_items(a.data)
-    tr, ho = split_heldout(items)
+    fixed = os.path.join(HERE, "heldout_fixed.jsonl")
+    if os.path.exists(fixed) and os.path.getsize(fixed) > 100:
+        ho = load_items(fixed)
+        hk = {hashlib.md5((p + a[:80]).encode()).hexdigest() for p, a in ho}
+        tr = [(p, a) for p, a in items
+              if hashlib.md5((p + a[:80]).encode()).hexdigest() not in hk]
+        print("FIXED heldout: %d (excluded from train)" % len(ho), flush=True)
+    else:
+        tr, ho = split_heldout(items)
     X, Y = encode_pairs(tr, a.seqlen); Xh, Yh = encode_pairs(ho, a.seqlen)
     X, Y, Xh, Yh = X.to(dev), Y.to(dev), Xh.to(dev), Yh.to(dev)
     print("items %d train %d heldout %d" % (len(items), X.shape[0], Xh.shape[0]), flush=True)
