@@ -59,18 +59,19 @@ jobs:
           N=$(wc -l < filtered.jsonl)
           echo "training on $N filtered real lines"
           RES=""
-          [ -f fast_cap_ckpt.pt ] && RES="--resume fast_cap_ckpt.pt"
-          python fast_train.py --device cpu --data "$DATA" \
-            --d 768 --ff 3072 --blocks 12 --seqlen 256 --batch 48 \
-            --steps 150 --lr 3e-3 --log-every 50 \
-            --ckpt fast_cap_ckpt.pt 2>&1 | tail -20
+          [ -f sparse_cap_ckpt.pt ] && RES="--resume sparse_cap_ckpt.pt"
+          # SPARSE top-1 dispatch: capacity grows via experts, per-token compute
+          # stays ~constant (weak machine runs). 24 experts, only 1 computed/token.
+          python sparse_main.py --device cpu --data "$DATA" \
+            --d 768 --ff 3072 --blocks 24 --seqlen 192 --batch 32 \
+            --steps 300 --lr 3e-3 --aux 0.05 --log-every 50 $RES \
+            --ckpt sparse_cap_ckpt.pt 2>&1 | tail -20
 
       - name: evaluate (fact QA)
         continue-on-error: true
         run: |
           cd blockmoe
-          python fast_eval.py fast_cap_ckpt.pt cpu > cap_eval.txt 2>&1 || true
-          python gen_eval.py fast_cap_ckpt.pt >> cap_eval.txt 2>&1 || true
+          python sparse_eval.py sparse_cap_ckpt.pt > cap_eval.txt 2>&1 || true
           echo "=== BYTE vs BPE pretrain efficiency ==="
           timeout 300 python -u token_pretrain.py 2>&1 | tee -a cap_eval.txt || echo "TOKEN_TEST_TIMEOUT_OR_FAIL"
           echo "=== RECURRENT MoE: test-time compute A/B ==="
@@ -84,7 +85,7 @@ jobs:
           name: capability-ckpt
           retention-days: 2
           path: |
-            blockmoe/fast_cap_ckpt.pt
+            blockmoe/sparse_cap_ckpt.pt
             blockmoe/cap_eval.txt
             blockmoe/ROADMAP.md
           if-no-files-found: error
