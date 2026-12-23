@@ -201,6 +201,7 @@ Java concurrency
 Java version history
 JavaScript
 JavaScript syntax
+Jeff Dean
 Jest (disambiguation)
 JetBrains
 Job performance
