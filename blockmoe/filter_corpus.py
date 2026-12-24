@@ -66,8 +66,20 @@ def main():
         p = os.path.join(HERE, extra)
         if os.path.exists(p):
             files.append(p)
+    # Fixed heldout content fingerprints (stable across rounds; prevents
+    # cross-file duplicates of heldout articles leaking into training).
+    hf = os.path.join(HERE, "heldout_fixed.jsonl")
+    held_p, held_r = set(), set()
+    if os.path.exists(hf):
+        for line in open(hf, encoding="utf-8-sig"):
+            try: r = json.loads(line)
+            except: continue
+            held_p.add(r.get("prompt", "").strip())
+            held_r.add(r.get("response", "")[:120].strip())
+    print("heldout fingerprints:", len(held_p), "prompts,", len(held_r), "responses")
+
     seen_exact, seen_bands = set(), set()
-    kept = dup_e = dup_n = lowq = total = 0
+    kept = dup_e = dup_n = lowq = total = leaked = 0
     out = open(os.path.join(HERE, "filtered.jsonl"), "w", encoding="utf-8")
     for f in files:
         for line in open(f, encoding="utf-8-sig"):
@@ -90,6 +102,10 @@ def main():
                 dup_n += 1
                 continue
             seen_bands.update(bs)
+            # exclude any cross-file duplicate of the fixed heldout set
+            if p.strip() in held_p or q[:120].strip() in held_r:
+                leaked += 1
+                continue
             if not quality(p, q):
                 lowq += 1
                 continue
@@ -103,8 +119,8 @@ def main():
             out.write(json.dumps(r, ensure_ascii=False) + "\n")
             kept += 1
     out.close()
-    print("files=%d total=%d kept=%d dup_exact=%d dup_near=%d low_quality=%d"
-          % (len(files), total, kept, dup_e, dup_n, lowq))
+    print("files=%d total=%d kept=%d dup_exact=%d dup_near=%d low_quality=%d heldout_leak_removed=%d"
+          % (len(files), total, kept, dup_e, dup_n, lowq, leaked))
 
 
 if __name__ == "__main__":
