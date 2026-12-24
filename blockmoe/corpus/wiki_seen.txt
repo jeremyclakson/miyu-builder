@@ -180,6 +180,7 @@ IO Interactive
 ITerm2
 Igor Sysoev
 Infinite Jest
+Infrastructure as code
 Init
 Integrated development environment
 Integration testing
