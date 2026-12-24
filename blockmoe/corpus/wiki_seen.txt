@@ -109,6 +109,7 @@ Due vite
 Dynamic program analysis
 Dynamic programming
 Dynamic programming language
+ELIXIR
 EMac
 ESLint
 ESP32
