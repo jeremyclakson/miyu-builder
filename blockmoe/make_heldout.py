@@ -1,71 +1,41 @@
 # -*- coding: utf-8 -*-
-"""Create a FIXED heldout set isolated from all future training data.
+"""Physical FILE-LEVEL heldout isolation (hash-based exclusion leaked 3 times).
 
-Problem: corpus grows every hour -> hash-based split changes -> resumed ckpts
-have already seen the "heldout" -> fake near-zero heldout loss (0.0004).
-
-Fix: freeze a heldout set ONCE, persist it, and exclude its exact keys from
-training data on every round (here + sparse_main reads heldout_fixed.jsonl).
+Picks the last 5 corpus part_*.jsonl files as PERMANENT heldout. Those files are
+listed in heldout_files.txt and NEVER read by filter_corpus.py, so no answer can
+leak into training regardless of dedupe/key quirks. Also writes heldout_fixed.jsonl
+for direct evaluation.
 """
-import hashlib
+import glob
 import json
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORPUS = os.path.join(HERE, "corpus")
+LIST = os.path.join(HERE, "heldout_files.txt")
 FIXED = os.path.join(HERE, "heldout_fixed.jsonl")
-N = 1000
-
-
-def key(r):
-    return hashlib.md5(((r.get("prompt", "") + r.get("response", "")[:80]).encode())).hexdigest()
-
-
-def gather():
-    rows = []
-    for f in sorted(os.listdir(CORPUS)) if os.path.isdir(CORPUS) else []:
-        if not f.endswith(".jsonl"):
-            continue
-        for line in open(os.path.join(CORPUS, f), encoding="utf-8-sig"):
-            try: r = json.loads(line)
-            except: continue
-            if r.get("prompt") and r.get("response"):
-                rows.append(r)
-    return rows
+N_FILES = 5
 
 
 def main():
-    if os.path.exists(FIXED):
-        held = [json.loads(l) for l in open(FIXED, encoding="utf-8") if l.strip()]
-        print("heldout already fixed:", len(held))
-    else:
-        rows = gather()
-        seen = set(); uniq = []
+    files = sorted(glob.glob(os.path.join(CORPUS, "part_*.jsonl")))
+    if len(files) < N_FILES + 5:
+        print("not enough corpus files:", len(files))
+        return
+    held_files = files[-N_FILES:]
+    with open(LIST, "w", encoding="utf-8") as f:
+        for p in held_files:
+            f.write(os.path.basename(p) + "\n")
+    rows = []
+    for p in held_files:
+        for line in open(p, encoding="utf-8-sig"):
+            try: rows.append(json.loads(line))
+            except: continue
+    with open(FIXED, "w", encoding="utf-8") as f:
         for r in rows:
-            k = key(r)
-            if k in seen: continue
-            seen.add(k); uniq.append(r)
-        step = max(1, len(uniq) // N)
-        held = uniq[::step][:N]
-        with open(FIXED, "w", encoding="utf-8") as f:
-            for r in held:
-                f.write(json.dumps(r, ensure_ascii=False) + "\n")
-        print("created fixed heldout:", len(held), "from", len(uniq), "unique corpus rows")
-
-    hk = {key(r) for r in held}
-    kept = dropped = 0
-    src = os.path.join(HERE, "filtered.jsonl")
-    out = os.path.join(HERE, "train_clean.jsonl")
-    if os.path.exists(src):
-        with open(out, "w", encoding="utf-8") as f:
-            for line in open(src, encoding="utf-8-sig"):
-                try: r = json.loads(line)
-                except: continue
-                if key(r) in hk:
-                    dropped += 1; continue
-                f.write(json.dumps(r, ensure_ascii=False) + "\n")
-                kept += 1
-    print("train_clean:", kept, "heldout excluded:", dropped)
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    print("HELD_OUT_FILES", [os.path.basename(p) for p in held_files])
+    print("heldout rows:", len(rows), "train files:", len(files) - N_FILES)
 
 
 if __name__ == "__main__":
