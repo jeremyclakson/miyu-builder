@@ -216,6 +216,7 @@ Jonathan Swift
 Kelsey Hightower
 Kernel (operating system)
 Kernel-level anti-cheat
+Kevin Cron
 Keycloak
 Kotlin
 Kotlin (disambiguation)
