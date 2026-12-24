@@ -248,6 +248,7 @@ Memory debugger
 Memory leak
 Memory management
 Memory protection
+Memory safety
 Meshtastic
 Meta Superintelligence Labs
 Metal (API)
@@ -452,6 +453,7 @@ Uptime
 User-Managed Access
 Uttar Pradesh Legislative Assembly
 Vacuum flask
+Valgrind
 Vim
 Vim (text editor)
 Vim Comedy Company
