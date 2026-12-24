@@ -65,9 +65,21 @@ def main():
     start = 0
     if a.resume and os.path.exists(a.resume):
         ck = torch.load(a.resume, map_location="cpu")
-        m.load_state_dict(ck["model"])
-        start = ck.get("step", 0)
-        print("RESUMED step", start, flush=True)
+        sd = ck["model"]
+        try:
+            m.load_state_dict(sd)
+            start = ck.get("step", 0)
+            print("RESUMED step", start, flush=True)
+        except RuntimeError:
+            # vocab grew 257 -> 259: migrate emb/head rows, keep everything else
+            own = m.state_dict()
+            for k, v in sd.items():
+                if k in own and own[k].shape == v.shape:
+                    own[k].copy_(v)
+                elif k in ("emb.weight", "head.weight") and own[k].shape[0] == v.shape[0] + 2:
+                    own[k][:v.shape[0]].copy_(v)
+            m.load_state_dict(own)
+            print("MIGRATED ckpt vocab 257->259 (weights preserved)", flush=True)
     opt = OurAdam(m.parameters(), lr=a.lr)
     crit = nn.CrossEntropyLoss(ignore_index=-100)
     print("params %.1fM | active/token %.2fM" %
