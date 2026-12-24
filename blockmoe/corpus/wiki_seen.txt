@@ -247,6 +247,7 @@ Memory protection
 Meshtastic
 Meta Superintelligence Labs
 Metal (API)
+Micro frontend
 Microdata (HTML)
 Microsoft SQL Server
 Mirantis
