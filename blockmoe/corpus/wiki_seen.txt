@@ -69,6 +69,7 @@ Cesar Conda
 Charlie Batch
 Chris Cron
 CircuitPython
+Colleen Haskell
 Comparison of command shells
 Comparison of deep learning software
 Comparison of regular expression engines
