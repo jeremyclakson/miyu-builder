@@ -30,7 +30,7 @@ jobs:
         run: |
           rm -rf /tmp/ckpt_in
           gh run download -R "$GITHUB_REPOSITORY" -n capability-ckpt -D /tmp/ckpt_in || true
-          [ -f /tmp/ckpt_in/sparse_v2_ckpt.pt ] && cp /tmp/ckpt_in/sparse_v2_ckpt.pt blockmoe/ || true
+          [ -f /tmp/ckpt_in/fine_ckpt.pt ] && cp /tmp/ckpt_in/fine_ckpt.pt blockmoe/ || true
 
       - name: train QA capability (resumable)
         env:
@@ -73,19 +73,20 @@ jobs:
           N=$(wc -l < "$DATA")
           echo "training on $N clean real lines (heldout files physically excluded)"
           RES=""
-          [ -f sparse_v2_ckpt.pt ] && RES="--resume sparse_v2_ckpt.pt"
-          # SPARSE top-1 dispatch: capacity grows via experts, per-token compute
-          # stays ~constant (weak machine runs). 24 experts, only 1 computed/token.
-          python sparse_main.py --device cpu --data "$DATA" \
-            --d 768 --ff 3072 --blocks 24 --seqlen 192 --batch 32 \
-            --steps 150 --lr 3e-3 --aux 0.05 --log-every 50 $RES \
-            --ckpt sparse_v2_ckpt.pt 2>&1 | tail -20
+          [ -f fine_ckpt.pt ] && RES="--resume fine_ckpt.pt"
+          # STAGE 1 PURE PRETRAINING: 192 FINE-GRAINED experts (same ~114M total
+          # params, ~8x less per-token compute, ~4x faster measured). No memory
+          # slots, no hacks -- learn language first. Fresh ckpt, no contamination.
+          python fine_train.py --device cpu --data "$DATA" \
+            --d 384 --ff 768 --blocks 192 --seqlen 192 --batch 32 \
+            --steps 400 --lr 3e-3 --aux 0.05 --log-every 50 $RES \
+            --ckpt fine_ckpt.pt 2>&1 | tail -20
 
       - name: evaluate (fact QA)
         continue-on-error: true
         run: |
           cd blockmoe
-          python sparse_eval.py sparse_v2_ckpt.pt > cap_eval.txt 2>&1 || true
+          python fine_eval.py fine_ckpt.pt > cap_eval.txt 2>&1 || true
           tail -30 cap_eval.txt || true
 
       - uses: actions/upload-artifact@v4
@@ -93,7 +94,7 @@ jobs:
           name: capability-ckpt
           retention-days: 2
           path: |
-            blockmoe/sparse_v2_ckpt.pt
+            blockmoe/fine_ckpt.pt
             blockmoe/cap_eval.txt
             blockmoe/ROADMAP.md
           if-no-files-found: error
