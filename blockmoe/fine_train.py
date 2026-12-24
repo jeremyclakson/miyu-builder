@@ -61,7 +61,7 @@ def main():
     X, Y, Xh, Yh = X.to(dev), Y.to(dev), Xh.to(dev), Yh.to(dev)
     print("items %d train %d heldout %d" % (len(items), X.shape[0], Xh.shape[0]), flush=True)
 
-    m = FineMoE(257, a.d, a.ff, a.blocks, 1, a.seqlen, "gather").to(dev)
+    m = FineMoE(259, a.d, a.ff, a.blocks, 1, a.seqlen, "gather").to(dev)
     start = 0
     if a.resume and os.path.exists(a.resume):
         ck = torch.load(a.resume, map_location="cpu")
@@ -79,7 +79,7 @@ def main():
     for s in range(start, start + a.steps):
         idx = torch.randint(0, X.shape[0], (min(a.batch, X.shape[0]),))
         lg, aux = m(X[idx], return_aux=True)
-        loss = crit(lg.reshape(-1, 257), Y[idx].reshape(-1)) + a.aux * aux
+        loss = crit(lg.reshape(-1, 259), Y[idx].reshape(-1)) + a.aux * aux
         opt.zero_grad(); loss.backward(); opt.step()
         if s % a.log_every == 0:
             print("step %d loss %.4f aux %.3f (%.0fs)" % (s, loss.item(), aux.item(), time.time()-t0), flush=True)

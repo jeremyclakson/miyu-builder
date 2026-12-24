@@ -16,7 +16,7 @@ def gen(m, prompt, mn=40):
     for _ in range(mn):
         x = torch.tensor([ids[-ml:]])
         n = int(m(x)[0, -1].argmax())
-        if n == 0 or len(ids) >= ml: break
+        if n == 0 or n == 258 or len(ids) >= ml: break
         ids.append(n)
     return bytes(max(0, b - 1) for b in ids[len(raw[:ml // 2]):]).decode("utf-8", "replace")
 
@@ -32,7 +32,7 @@ def main():
     sd = ck["model"]
     ff, d, nb = sd["W1"].shape[1], sd["W2"].shape[1], sd["W1"].shape[0]
     seq = sd["pos.weight"].shape[0]
-    m = FineMoE(257, d, ff, nb, 1, seq, "gather")
+    m = FineMoE(259, d, ff, nb, 1, seq, "gather")
     m.load_state_dict(sd); m.eval()
     hit = 0
     for q, a, w in FACTS:

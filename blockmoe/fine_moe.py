@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 class FineMoE(nn.Module):
-    def __init__(self, vocab=257, d=384, ff=768, n_blocks=192, top_k=1,
+    def __init__(self, vocab=259, d=384, ff=768, n_blocks=192, top_k=1,
                  maxlen=192, dispatch="gather"):
         super().__init__()
         self.d, self.ff, self.nb, self.top_k = d, ff, n_blocks, top_k

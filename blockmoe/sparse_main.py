@@ -75,12 +75,13 @@ def load_items(paths):
 
 
 def encode_pairs(items, seqlen):
+    """Vocab 259: 1..257 = bytes, 0 = EOS, 258 = PAD (separate from EOS!)."""
     X, Y = [], []
     for prompt, resp in items:
         p = [b + 1 for b in prompt.encode("utf-8")][: max(1, seqlen // 2)]
         r = [b + 1 for b in resp.encode("utf-8")] + [0]
         ids = (p + r)[:seqlen]
-        x = ids + [0] * (seqlen - len(ids))
+        x = ids + [258] * (seqlen - len(ids))       # PAD != EOS
         y = ([-100] * len(p) + r + [-100] * seqlen)[:seqlen]
         X.append(x); Y.append(y)
     return torch.tensor(X, dtype=torch.long), torch.tensor(Y, dtype=torch.long)
@@ -122,7 +123,7 @@ def heldout_loss(m, X, Y, crit):
     m.eval(); tot, cnt = 0.0, 0
     for i in range(0, X.shape[0], 16):
         lg = m(X[i:i+16]); tt = Y[i:i+16]
-        tot += float(F.cross_entropy(lg.reshape(-1, 257), tt.reshape(-1),
+        tot += float(F.cross_entropy(lg.reshape(-1, lg.shape[-1]), tt.reshape(-1),
                                      ignore_index=-100, reduction="sum"))
         cnt += float((tt != -100).sum())
     m.train()
