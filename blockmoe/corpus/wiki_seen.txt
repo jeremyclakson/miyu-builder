@@ -240,6 +240,7 @@ Maatrubhumi: May War Rest in Peace
 Maharashtra Legislative Assembly
 Management by exception
 Manuscript
+Memory debugger
 Memory leak
 Memory management
 Memory protection
