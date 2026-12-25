@@ -152,6 +152,7 @@ GCC
 GFF Gulf Club Champions League
 GNU Compiler Collection
 GNU Emacs
+GNU Screen
 Galactic algorithm
 General protection fault
 GeoJSON
@@ -170,6 +171,7 @@ God Rest Ye Merry, Gentlemen
 Graph
 Graph (discrete mathematics)
 Graph theory
+Great Expectations
 Gulf Cooperation Council
 HTML
 HTML element
@@ -287,6 +289,7 @@ NPM
 NPM Group
 Network performance
 Network socket
+New public management
 Next.js
 Nginx
 NoSQL
@@ -414,6 +417,7 @@ Spring
 Spring (device)
 Spring Hill
 Spyder (software)
+Ssh-keygen
 Star Wars: The Bad Batch
 Stochastic dynamic programming
 String
