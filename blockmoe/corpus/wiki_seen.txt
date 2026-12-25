@@ -14,6 +14,7 @@ Angular
 Angular (web framework)
 Angular acceleration
 Angular diameter
+Angular frequency
 Angular momentum
 Angular velocity
 Apache Hadoop
