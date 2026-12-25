@@ -198,6 +198,7 @@ JSON
 JSON Web Token
 JSON-LD
 JWT
+JWT Jakarta
 JWt (Java web toolkit)
 Jack Ruby
 James Haskell
