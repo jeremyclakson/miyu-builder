@@ -476,6 +476,7 @@ Web storage
 WebKit
 WebSocket
 Webpack
+Windows API
 Windows IoT
 Windows Registry
 Windows Task Scheduler
