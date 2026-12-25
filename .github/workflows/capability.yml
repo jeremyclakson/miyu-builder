@@ -110,4 +110,8 @@ jobs:
                   -q '.[1:] | map(select(.=="failure")) | length' || echo 0)
           if [ "${fails:-0}" -ge 3 ]; then echo "3 fails, stop"; exit 0; fi
           gh workflow run capability.yml -R "$GITHUB_REPOSITORY"
+          # mutual waking: if harvest chain is dead, restart it too (no local PC needed)
+          hactive=$(gh run list -R "$GITHUB_REPOSITORY" -w harvest.yml -L 3 --json status \
+                    -q 'map(select(.=="in_progress" or .=="queued")) | length' || echo 0)
+          if [ "${hactive:-0}" -eq 0 ]; then gh workflow run harvest.yml -R "$GITHUB_REPOSITORY"; fi
           echo dispatched

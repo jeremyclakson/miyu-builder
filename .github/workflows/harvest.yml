@@ -46,6 +46,10 @@ jobs:
           fails=$(gh run list -R "$GITHUB_REPOSITORY" -w harvest.yml -L 4 --json conclusion \
                   -q '.[1:] | map(select(.=="failure")) | length' || echo 0)
           if [ "${fails:-0}" -ge 3 ]; then echo "3 fails, stop"; exit 0; fi
+          # mutual waking: if capability chain died while we slept, restart it
+          cactive=$(gh run list -R "$GITHUB_REPOSITORY" -w capability.yml -L 3 --json status \
+                    -q 'map(select(.=="in_progress" or .=="queued")) | length' || echo 0)
+          if [ "${cactive:-0}" -eq 0 ]; then gh workflow run capability.yml -R "$GITHUB_REPOSITORY"; fi
           echo "waiting ~55min before next harvest..."
           sleep 3300
           gh workflow run harvest.yml -R "$GITHUB_REPOSITORY"
