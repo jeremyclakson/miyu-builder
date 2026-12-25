@@ -402,6 +402,7 @@ Scoville scale
 Segmentation fault
 Server Side Public License
 SharePoint
+ShinyHunters
 Shor's algorithm
 Silver Spring
 Simultaneous multithreading
