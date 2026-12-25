@@ -168,6 +168,7 @@ Go go
 Go, Diego, Go!
 Go-go dancing
 God Rest Ye Merry, Gentlemen
+Google Chrome
 Graph
 Graph (discrete mathematics)
 Graph theory
@@ -403,6 +404,7 @@ SharePoint
 Shor's algorithm
 Silver Spring
 Simultaneous multithreading
+Snapshot isolation
 Socket
 Socket A
 Socket AM4
