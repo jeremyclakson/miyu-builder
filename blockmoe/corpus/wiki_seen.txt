@@ -91,6 +91,7 @@ Configuration file
 Cron
 Cron (disambiguation)
 Cross-entropy
+Cyclone Mocha
 D'Andre Swift
 D-Bus
 D. Richard Hipp
