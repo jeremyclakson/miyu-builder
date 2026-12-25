@@ -53,6 +53,7 @@ Byobu (software)
 C
 C (programming language)
 C POSIX library
+C dynamic memory allocation
 C&C
 C++
 C-sharp
@@ -73,6 +74,7 @@ Cesar Conda
 Charlie Batch
 Chris Cron
 CircuitPython
+Cloudbleed
 Colleen Haskell
 Comparison of command shells
 Comparison of deep learning software
@@ -275,6 +277,7 @@ Mr. Pip
 Multithreading
 Multithreading (computer architecture)
 Multiversion concurrency control
+Murder of the Stay family
 MySQL
 MySQL AB
 MySQL Cluster
@@ -407,6 +410,7 @@ Sort
 Sorting
 Sorting algorithm
 Spring
+Spring (device)
 Spring Hill
 Spyder (software)
 Star Wars: The Bad Batch
