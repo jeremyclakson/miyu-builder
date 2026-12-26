@@ -76,6 +76,7 @@ Chris Cron
 CircuitPython
 Cloudbleed
 Colleen Haskell
+Command-line interface
 Comparison of command shells
 Comparison of deep learning software
 Comparison of regular expression engines
@@ -310,6 +311,7 @@ Open Neural Network Exchange
 OpenID
 OpenJS Foundation
 OpenResty
+OpenSSH
 OpenShift
 Optimizing compiler
 PANDAS
