@@ -25,6 +25,7 @@ Arduino
 Arduino (name)
 Arduino Nano
 Arduino Uno
+Arduíno Colassanti
 Arena Condá
 Array
 Array (data structure)
@@ -72,6 +73,7 @@ Caffè mocha
 Calinski–Harabasz index
 Cesar Conda
 Charlie Batch
+Chhattisgarh Legislative Assembly
 Chris Cron
 CircuitPython
 Cloudbleed
