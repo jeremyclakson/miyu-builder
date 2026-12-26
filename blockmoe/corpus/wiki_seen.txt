@@ -76,6 +76,7 @@ Charlie Batch
 Chhattisgarh Legislative Assembly
 Chris Cron
 CircuitPython
+Clang
 Cloudbleed
 Colleen Haskell
 Command-line interface
