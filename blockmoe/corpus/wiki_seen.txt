@@ -272,6 +272,7 @@ Meta Superintelligence Labs
 Metal (API)
 Micro frontend
 Microdata (HTML)
+Microsoft
 Microsoft SQL Server
 Mirantis
 Mocha
