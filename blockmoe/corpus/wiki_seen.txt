@@ -325,6 +325,7 @@ Page fault
 Pandas (disambiguation)
 Pandas (software)
 Panjer recursion
+Patience sorting
 Pedro Vite
 Percent-encoding
 Performance
