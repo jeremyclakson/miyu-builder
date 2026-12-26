@@ -10,6 +10,7 @@ ARRAY
 Akta-Vite
 Algorithm
 Amazon Elastic Compute Cloud
+Anders Hejlsberg
 Angular
 Angular (web framework)
 Angular acceleration
