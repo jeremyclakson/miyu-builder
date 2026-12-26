@@ -127,8 +127,27 @@ def main():
 
     a1 = acc()
     print("HELDOUT_ACC_AFTER %.3f (delta %+.3f)" % (a1, a1 - a0), flush=True)
+
+    # TRUE external check: 8 real facts never in corpus, 4-way ranking
+    facts = [("What is the chemical symbol for tungsten?", "W"),
+             ("In what year was Wikipedia launched?", "2001"),
+             ("What is the capital city of Australia?", "Canberra"),
+             ("Largest planet in the solar system?", "Jupiter"),
+             ("Chemical symbol for gold?", "Au"),
+             ("Atomic number of gold?", "79"),
+             ("HTTP 418 means?", "teapot"),
+             ("Chemical symbol for silver?", "Ag")]
+    answers = [a for _, a in facts]
+    m.eval(); fh = 0
+    with torch.no_grad():
+        for i, (q, ans) in enumerate(facts):
+            cands = [ans] + [answers[(i + j + 1) % len(answers)] for j in range(3)]
+            x = torch.tensor([enc_qa(q, c, a.seq) for c in cands], device=dev)
+            fh += int(m(x).argmax().item() == 0)
+    print("EXTERNAL_FACT_RANK %d/%d" % (fh, len(facts)), flush=True)
+
     torch.save({"model": {k: v.cpu() for k, v in m.state_dict().items()},
-                "step": start + a.steps, "acc": a1}, a.ckpt)
+                "step": start + a.steps, "acc": a1, "fact_rank": fh}, a.ckpt)
     print("saved", a.ckpt, flush=True)
 
 
