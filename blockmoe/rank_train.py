@@ -45,6 +45,11 @@ def enc_qa(q, a, seq):
     return ids + [258] * (seq - len(ids))
 
 
+def make_real(q):
+    """True StackExchange Q&A vs Wikipedia cloze filler question."""
+    return "complete the sentence" not in q.lower()
+
+
 def split_qa(items, nho=400):
     out = []
     for p, a in items:
@@ -85,12 +90,21 @@ def main():
 
     m = Scorer(a.d, a.seq).to(dev)
     start = 0
+    opt = torch.optim.Adam(m.parameters(), lr=a.lr)
     if a.resume and os.path.exists(a.resume):
         ck = torch.load(a.resume, map_location="cpu")
         m.load_state_dict(ck["model"])
+        if "opt" in ck:                       # preserve optimizer momentum across rounds
+            opt.load_state_dict(ck["opt"])
         start = ck.get("step", 0)
         print("RESUMED step", start, "last_acc", ck.get("acc"), flush=True)
-    opt = torch.optim.Adam(m.parameters(), lr=a.lr)
+    # balance real Q&A vs cloze (cloze was 95% of data -> dominated, unstable)
+    real = [x for x in TR if make_real(x[0])]
+    cloze = [x for x in TR if not make_real(x[0])]
+    import random as _r
+    _r.seed(0); _r.shuffle(cloze)
+    TR = real + cloze[:max(len(real), 500)]
+    print("balanced train: real %d + cloze %d" % (len(real), len(TR) - len(real)), flush=True)
     print("params %.2fM" % (sum(p.numel() for p in m.parameters())/1e6), flush=True)
 
     def acc():
@@ -147,6 +161,7 @@ def main():
     print("EXTERNAL_FACT_RANK %d/%d" % (fh, len(facts)), flush=True)
 
     torch.save({"model": {k: v.cpu() for k, v in m.state_dict().items()},
+                "opt": opt.state_dict(),
                 "step": start + a.steps, "acc": a1, "fact_rank": fh}, a.ckpt)
     print("saved", a.ckpt, flush=True)
 

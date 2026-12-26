@@ -30,7 +30,7 @@ jobs:
         run: |
           rm -rf /tmp/ckpt_in
           gh run download -R "$GITHUB_REPOSITORY" -n capability-ckpt -D /tmp/ckpt_in || true
-          [ -f /tmp/ckpt_in/rank_ckpt.pt ] && cp /tmp/ckpt_in/rank_ckpt.pt blockmoe/ || true
+          [ -f /tmp/ckpt_in/rank_v2_ckpt.pt ] && cp /tmp/ckpt_in/rank_v2_ckpt.pt blockmoe/ || true
 
       - name: train QA capability (resumable)
         env:
@@ -73,14 +73,14 @@ jobs:
           N=$(wc -l < "$DATA")
           echo "training on $N clean real lines (heldout files physically excluded)"
           RES=""
-          [ -f rank_ckpt.pt ] && RES="--resume rank_ckpt.pt"
+          [ -f rank_v2_ckpt.pt ] && RES="--resume rank_v2_ckpt.pt"
           # VERIFIED DIRECTION: contrastive ranking on 12k+ REAL Q&A
           # (0.205 -> 0.375 heldout 4-way, random=0.25). Small encoder,
           # weak-machine friendly, resumable. External accuracy is the metric.
           python rank_train.py --device cpu --data qa_all.jsonl \
             --d 96 --seq 96 --K 4 --batch 8 \
             --steps 400 --lr 2e-3 --log-every 100 $RES \
-            --ckpt rank_ckpt.pt 2>&1 | tail -20
+            --ckpt rank_v2_ckpt.pt 2>&1 | tail -20
 
       - name: evaluate (fact QA)
         continue-on-error: true
@@ -95,7 +95,7 @@ jobs:
           name: capability-ckpt
           retention-days: 2
           path: |
-            blockmoe/rank_ckpt.pt
+            blockmoe/rank_v2_ckpt.pt
             blockmoe/cap_eval.txt
             blockmoe/ROADMAP.md
           if-no-files-found: error
