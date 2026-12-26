@@ -62,7 +62,7 @@ def main():
         held = set(l.strip() for l in open(hlist) if l.strip())
         files = [f for f in files if os.path.basename(f) not in held]
         print("excluded heldout files:", len(held))
-    for extra in ("seed_all.jsonl", "seed_qa.jsonl", "seed_bulk.jsonl"):
+    for extra in ("seed_all.jsonl", "seed_qa.jsonl", "seed_bulk.jsonl", "seed_cloze.jsonl"):
         p = os.path.join(HERE, extra)
         if os.path.exists(p):
             files.append(p)
