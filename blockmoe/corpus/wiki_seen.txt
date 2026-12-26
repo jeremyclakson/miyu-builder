@@ -230,6 +230,7 @@ Kernel (operating system)
 Kernel-level anti-cheat
 Kevin Cron
 Keycloak
+Knitting
 Kotlin
 Kotlin (disambiguation)
 Kotlin Island
