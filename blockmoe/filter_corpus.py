@@ -96,12 +96,17 @@ def main():
                 dup_e += 1
                 continue
             seen_exact.add(eh)
-            sg = sig(toks(p + " " + q))
-            bs = bands(sg)
-            if any(b in seen_bands for b in bs):
-                dup_n += 1
-                continue
-            seen_bands.update(bs)
+            is_q = p.strip().startswith("Q:")
+            # MinHash near-dup ONLY for doc passages. Questions share boilerplate
+            # technical words -> global MinHash mass-killed unique Q&A pairs
+            # (29k raw -> 776 kept), starving the model of actual questions.
+            if not is_q:
+                sg = sig(toks(p + " " + q))
+                bs = bands(sg)
+                if any(b in seen_bands for b in bs):
+                    dup_n += 1
+                    continue
+                seen_bands.update(bs)
             # exclude any cross-file duplicate of the fixed heldout set
             if p.strip() in held_p or q[:120].strip() in held_r:
                 leaked += 1
@@ -109,18 +114,25 @@ def main():
             if not quality(p, q):
                 lowq += 1
                 continue
-            # task-oriented mix: keep ALL qa/code, but only a fraction of raw
-            # doc passages (pure continuation text doesn't teach QA/coding).
-            dom = r.get("domain", "")
-            if dom == "doc":
-                import hashlib as _hl
-                if int(_hl.md5(p.encode()).hexdigest()[:2], 16) % 3 != 0:
-                    continue
+            # task-oriented mix: keep ALL unique Q&A, cap docs later
             out.write(json.dumps(r, ensure_ascii=False) + "\n")
             kept += 1
     out.close()
-    print("files=%d total=%d kept=%d dup_exact=%d dup_near=%d low_quality=%d heldout_leak_removed=%d"
-          % (len(files), total, kept, dup_e, dup_n, lowq, leaked))
+    # cap doc passages to at most 1x the number of Q&A pairs so pure text
+    # cannot drown out task data again
+    rows = [json.loads(l) for l in open(os.path.join(HERE, "filtered.jsonl"), encoding="utf-8") if l.strip()]
+    qa = [r for r in rows if r.get("prompt", "").strip().startswith("Q:")]
+    docs = [r for r in rows if not r.get("prompt", "").strip().startswith("Q:")]
+    import random as _rnd
+    _rnd.seed(0); _rnd.shuffle(docs)
+    docs = docs[:max(200, len(qa))]
+    final = qa + docs
+    _rnd.shuffle(final)
+    with open(os.path.join(HERE, "filtered.jsonl"), "w", encoding="utf-8") as f:
+        for r in final:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    print("files=%d total=%d kept_qa=%d kept_doc=%d dup_exact=%d dup_near=%d low_quality=%d heldout_leak_removed=%d"
+          % (len(files), total, len(qa), len(docs), dup_e, dup_n, lowq, leaked))
 
 
 if __name__ == "__main__":
