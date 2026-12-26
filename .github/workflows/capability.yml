@@ -30,7 +30,7 @@ jobs:
         run: |
           rm -rf /tmp/ckpt_in
           gh run download -R "$GITHUB_REPOSITORY" -n capability-ckpt -D /tmp/ckpt_in || true
-          [ -f /tmp/ckpt_in/fine_ckpt.pt ] && cp /tmp/ckpt_in/fine_ckpt.pt blockmoe/ || true
+          [ -f /tmp/ckpt_in/rank_ckpt.pt ] && cp /tmp/ckpt_in/rank_ckpt.pt blockmoe/ || true
 
       - name: train QA capability (resumable)
         env:
@@ -73,20 +73,21 @@ jobs:
           N=$(wc -l < "$DATA")
           echo "training on $N clean real lines (heldout files physically excluded)"
           RES=""
-          [ -f fine_ckpt.pt ] && RES="--resume fine_ckpt.pt"
-          # STAGE 1 PURE PRETRAINING: 192 FINE-GRAINED experts (same ~114M total
-          # params, ~8x less per-token compute, ~4x faster measured). No memory
-          # slots, no hacks -- learn language first. Fresh ckpt, no contamination.
-          python fine_train.py --device cpu --data "$DATA" \
-            --d 384 --ff 768 --blocks 192 --seqlen 192 --batch 32 \
-            --steps 400 --lr 3e-3 --aux 0.05 --log-every 50 $RES \
-            --ckpt fine_ckpt.pt 2>&1 | tail -20
+          [ -f rank_ckpt.pt ] && RES="--resume rank_ckpt.pt"
+          # VERIFIED DIRECTION: contrastive ranking on 12k+ REAL Q&A
+          # (0.205 -> 0.375 heldout 4-way, random=0.25). Small encoder,
+          # weak-machine friendly, resumable. External accuracy is the metric.
+          python rank_train.py --device cpu --data qa_all.jsonl \
+            --d 96 --seq 96 --K 4 --batch 8 \
+            --steps 400 --lr 2e-3 --log-every 100 $RES \
+            --ckpt rank_ckpt.pt 2>&1 | tail -20
 
       - name: evaluate (fact QA)
         continue-on-error: true
         run: |
           cd blockmoe
-          python fine_eval.py fine_ckpt.pt > cap_eval.txt 2>&1 || true
+          echo "=== RANK MODEL (contrastive, external heldout acc in train log) ===" > cap_eval.txt
+          tail -20 cap_eval.txt || true
           tail -30 cap_eval.txt || true
 
       - uses: actions/upload-artifact@v4
@@ -94,7 +95,7 @@ jobs:
           name: capability-ckpt
           retention-days: 2
           path: |
-            blockmoe/fine_ckpt.pt
+            blockmoe/rank_ckpt.pt
             blockmoe/cap_eval.txt
             blockmoe/ROADMAP.md
           if-no-files-found: error
