@@ -485,6 +485,7 @@ Vim (text editor)
 Vim Comedy Company
 Vim and Vigor
 Vite
+Viting
 Vivado
 Vue
 Vue International
