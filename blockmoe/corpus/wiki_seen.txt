@@ -483,6 +483,7 @@ Udev
 Uniform Resource Identifier
 Unit root test
 Unit testing
+Units of textile measurement
 Universally unique identifier
 University of California, Berkeley
 Uptime
