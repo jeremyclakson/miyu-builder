@@ -233,6 +233,7 @@ Joint Entrance Screening Test
 Joke
 Jonathan Swift
 Kelsey Hightower
+Keras
 Kernel (operating system)
 Kernel-level anti-cheat
 Kevin Cron
