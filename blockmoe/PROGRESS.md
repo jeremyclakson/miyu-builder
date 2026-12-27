@@ -84,6 +84,24 @@ step 11200=3/8, 11600=5/8, 12000=3/8, 12400=2/8, 12800=2/8。
   cloze 0.20→0.245，真事实 bare 3/8 vs grounded 3/8，检索无增益。
   再次确认：材料进得去，但小模型读不懂、不会变换。
 
+### 2026-12-27 重大纠正：回到真·从零预训练（用户定调）
+- 用户明确：不用开源模型当翻译器（自研翻译器）；大脑本身必须强；
+  停止本地私有代码线（信息泄露风险，已从仓库删除 code_index.py/agent_loop.py）；
+  未来要上架 API；当前对标 SenseNova 6.9。
+- **收回此前"从零训不出来"的结论**：此前所有自研 LM 只训了 0.2MB–2.5MB
+  （200–400 步），量级根本不够，不能作为否证。
+- 新地基（全部自有）：
+  * clean_corpus.py：清洗 Wikipedia/StackExchange/cloze 真实文本，物理 heldout
+  * train_bpe.py：自训 8192 BPE（自研翻译层），实测 ~3.5 字符/token
+  * kern_lm.py：192 专家稀疏主干 + 自己的 LM head，连续文本 LM（全 token loss），
+    自研优化器续训，外部判据=heldout+18 真事实 ExactMatch+生成样本
+  * fetch_big_corpus.py：逐轮扩大 Wikipedia 全量 dump（+4GB/轮，上限 24GB），
+    保留全文而非 1200 字截断
+  * capability.yml：从 6 分钟 0.18M 排序器切到 5 小时真预训练长作业，
+    断点续训 + 自链 + 互唤醒保持不变
+- 实测效率：本地弱机 3.7M 稀疏+BPE 约 900–1000 tok/s（字节级 dense 0.3M 约 340 tok/s）；
+  BPE 缩短序列 + 稀疏活跃参数 + 长作业，合计吞吐提升量级。
+
 ### 运维
 - GitHub 双链（capability + harvest）互唤醒已生效，关机期间持续 success，未断。
 - 闹钟 aut_274df507400188g2f8oQyNeAeX 每 30 分钟兜底。

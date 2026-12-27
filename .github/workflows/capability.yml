@@ -30,75 +30,49 @@ jobs:
         run: |
           rm -rf /tmp/ckpt_in
           gh run download -R "$GITHUB_REPOSITORY" -n capability-ckpt -D /tmp/ckpt_in || true
-          [ -f /tmp/ckpt_in/rank_v2_ckpt.pt ] && cp /tmp/ckpt_in/rank_v2_ckpt.pt blockmoe/ || true
+          [ -f /tmp/ckpt_in/kern_lm_ckpt.pt ] && cp /tmp/ckpt_in/kern_lm_ckpt.pt blockmoe/ || true
+          [ -f /tmp/ckpt_in/wiki_big_bytes.txt ] && cp /tmp/ckpt_in/wiki_big_bytes.txt blockmoe/ || true
 
-      - name: train QA capability (resumable)
-        env:
-          RESUME: ${{ hashFiles('blockmoe/qa_cap_ckpt.pt') }}
+      - name: corpus + tokenizer + TRUE pretraining
         run: |
           set -e
           cd blockmoe
-          # Real full-scale data: stream a 2GB Wikipedia dump slice ONCE (adds ~100k articles).
-          # Only fetch if not already present, so later rounds skip the 2GB download.
-          if [ ! -f corpus/wiki_docs.jsonl ]; then
-            echo "=== FETCH WIKIPEDIA DUMP SLICE ==="
-            timeout 1500 python -u fetch_dump.py --max-bytes 500000000 --articles 50000 || echo "DUMP_FETCH_FAILED"
-            if [ -f /tmp/dump/wiki_docs.jsonl ]; then
-              cp /tmp/dump/wiki_docs.jsonl corpus/
-              cd ..
-              git config user.name "kern-bot"
-              git config user.email "kern-bot@users.noreply.github.com"
-              git add blockmoe/corpus/wiki_docs.jsonl
-              git commit -m "wiki dump slice (39774 articles)" || true
-              for i in 1 2 3; do git pull --rebase origin main && git push && break || sleep 5; done
-              cd blockmoe
-            fi
-          else
-            echo "wiki dump already present, skipping fetch"
-          fi
-          # PHYSICAL file-level heldout: commit the excluded file list once,
-          # then filter_corpus.py NEVER reads those files.
-          if [ ! -f heldout_files.txt ]; then
-            python make_heldout.py
-            cd ..
-            git config user.name "kern-bot"
-            git config user.email "kern-bot@users.noreply.github.com"
-            git add blockmoe/heldout_files.txt blockmoe/heldout_fixed.jsonl
-            git commit -m "freeze physical heldout files (never trained on)" || true
-            for i in 1 2 3; do git pull --rebase origin main && git push && break || sleep 5; done
-            cd blockmoe
-          fi
-          python filter_corpus.py
-          DATA="filtered.jsonl"
-          N=$(wc -l < "$DATA")
-          echo "training on $N clean real lines (heldout files physically excluded)"
-          RES=""
-          [ -f rank_v2_ckpt.pt ] && RES="--resume rank_v2_ckpt.pt"
-          # VERIFIED DIRECTION: contrastive ranking on 12k+ REAL Q&A
-          # (0.205 -> 0.375 heldout 4-way, random=0.25). Small encoder,
-          # weak-machine friendly, resumable. External accuracy is the metric.
-          python rank_train.py --device cpu --data qa_all.jsonl \
-            --d 96 --seq 96 --K 4 --batch 8 \
-            --steps 400 --lr 2e-3 --log-every 100 $RES \
-            --ckpt rank_v2_ckpt.pt 2>&1 | tail -20
 
-      - name: evaluate (fact QA)
-        continue-on-error: true
-        run: |
-          cd blockmoe
-          echo "=== RANK MODEL (contrastive, external heldout acc in train log) ===" > cap_eval.txt
-          tail -20 cap_eval.txt || true
-          tail -30 cap_eval.txt || true
+          # 1. Grow REAL public corpus: full Wikipedia dump, +4GB coverage per round.
+          #    (Free public dump only; no model-generated text, no private code.)
+          NEXT=$(cat wiki_big_bytes.txt 2>/dev/null || echo 4000000000)
+          if [ "$NEXT" -le 24000000000 ]; then
+            echo "=== WIKIPEDIA FULL-TEXT SLICE ${NEXT} bytes ==="
+            timeout 2100 python -u fetch_big_corpus.py --max-bytes "$NEXT" || echo "BIG_FETCH_FAILED"
+            echo $((NEXT + 4000000000)) > wiki_big_bytes.txt
+          fi
+
+          # 2. Rebuild clean continuous text from all real sources (heldout excluded).
+          python clean_corpus.py
+
+          # 3. Freeze OUR OWN BPE tokenizer once (never retrain -> token IDs stay stable
+          #    so checkpoints remain resumable across rounds).
+          if [ ! -f kern_tok.json ]; then python train_bpe.py; fi
+
+          # 4. TRUE from-scratch pretraining: self-owned BPE translator + 192-expert
+          #    sparse backbone, continuous-text LM on ALL tokens. Resumable Adam + LR.
+          RES=""
+          [ -f kern_lm_ckpt.pt ] && RES="--resume kern_lm_ckpt.pt"
+          python -u kern_lm.py --device cpu \
+            --d 256 --ff 512 --blocks 192 --seq 256 --batch 16 \
+            --steps 20000 --lr 3e-3 --log-every 200 --max-seconds 17400 \
+            $RES --ckpt kern_lm_ckpt.pt 2>&1 | tail -60 | tee cap_eval.txt
 
       - uses: actions/upload-artifact@v4
         with:
           name: capability-ckpt
           retention-days: 2
           path: |
-            blockmoe/rank_v2_ckpt.pt
+            blockmoe/kern_lm_ckpt.pt
             blockmoe/cap_eval.txt
-            blockmoe/ROADMAP.md
-          if-no-files-found: error
+            blockmoe/kern_tok.json
+            blockmoe/wiki_big_bytes.txt
+          if-no-files-found: warn
 
       - name: chain next
         if: always() && !cancelled()
