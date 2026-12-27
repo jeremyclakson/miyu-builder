@@ -425,6 +425,7 @@ Snapshot isolation
 Socket
 Socket A
 Socket AM4
+Socket AM5
 Socket wrench
 Software aging
 Software build
