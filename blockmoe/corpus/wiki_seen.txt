@@ -133,6 +133,7 @@ Elixir (disambiguation)
 Elixir (programming language)
 Elixir of life
 Emacs
+Emacs Lisp
 Embedded
 Embedded database
 Embedded system
@@ -224,6 +225,7 @@ Java version history
 JavaScript
 JavaScript syntax
 Jeff Dean
+Jeffrey Snover
 Jest (disambiguation)
 JetBrains
 Job performance
