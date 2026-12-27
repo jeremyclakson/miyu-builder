@@ -105,6 +105,7 @@ Dangling pointer
 Davies–Bouldin index
 Debugger
 Debugging
+Deno (software)
 Device driver
 Dijkstra's algorithm
 Django
