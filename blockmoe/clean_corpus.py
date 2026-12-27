@@ -110,7 +110,9 @@ def main():
                 n += 1
     stats["harvest_qa"] = n
 
-    # 3. Clean Wikipedia cloze Q&A (real sentences, heldout excluded)
+    # 3. Clean Wikipedia cloze -> restore into NATURAL filled-in sentences.
+    #    (Repeating "In the article about X, complete the sentence:" 12k times
+    #     taught the model a boilerplate loop instead of real language.)
     cp = os.path.join(HERE, "qa_all.jsonl")
     if os.path.exists(cp):
         n = 0
@@ -119,10 +121,15 @@ def main():
                 continue
             q = clean_wiki(p[2:].split("\n")[0] if p.startswith("Q:") else p)
             ans = clean_general(a)
-            if len(q) >= 15 and len(ans) >= 1:
+            if "complete the sentence:" in q and "____" in q and len(ans) >= 1:
+                sent = q.split("complete the sentence:", 1)[1].strip().replace("____", ans)
+                if len(sent) >= 30:
+                    out.append({"text": sent, "src": "wiki_filled"})
+                    n += 1
+            elif len(q) >= 15 and len(ans) >= 1:
                 out.append({"text": "Question: %s\nAnswer: %s" % (q, ans), "src": "cloze"})
                 n += 1
-        stats["cloze_qa"] = n
+        stats["natural_filled"] = n
 
     op = os.path.join(HERE, "clean_text.jsonl")
     with open(op, "w", encoding="utf-8") as f:
