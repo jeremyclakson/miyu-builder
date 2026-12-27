@@ -242,6 +242,7 @@ Kotlin Island
 Kotlin-class destroyer
 Kubernetes
 LAMP (software bundle)
+LCC (compiler)
 La Scala
 Lapsed listener problem
 Leaning toothpick syndrome
