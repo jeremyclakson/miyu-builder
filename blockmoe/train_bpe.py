@@ -44,7 +44,7 @@ def main():
     tok.train_from_iterator(batches(a.data), trainer=trainer)
     tok.save(a.out)
     enc = tok.encode("The capital of Australia is Canberra. def is_even(n): return n % 2 == 0")
-    print("saved", a.out, "vocab", len(tok.get_vocab()),
+    print("saved", a.out, "vocab", len(json.load(open(a.out, encoding="utf-8"))["model"]["vocab"]),
           "sample tokens", len(enc.ids),
           "roundtrip", tok.decode(enc.ids)[:100], flush=True)
 

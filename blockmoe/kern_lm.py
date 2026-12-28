@@ -27,6 +27,7 @@ from tokenizers import Tokenizer
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from fine_moe import FineMoE
+from tok_util import vocab_size, special_id
 
 # Same 18 objective fact questions used for the SenseNova baseline (explore_hard.FACTS)
 # Defined inline so no external/runtime imports are needed in CI.
@@ -106,9 +107,9 @@ def main():
     dev = torch.device(a.device)
     torch.manual_seed(0)
     tok = Tokenizer.from_file(a.tok)
-    vocab = len(tok.get_vocab())
-    eos = tok.token_to_id("[EOS]")
-    pad = tok.token_to_id("[PAD]")
+    vocab = vocab_size(a.tok)
+    eos = special_id(a.tok, "[EOS]")
+    pad = special_id(a.tok, "[PAD]")
 
     # physical heldout: last 1500 docs never packed into training stream
     with open(a.data, encoding="utf-8") as f:

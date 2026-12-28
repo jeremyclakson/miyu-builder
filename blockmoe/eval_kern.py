@@ -17,6 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from fine_moe import FineMoE
 from kern_lm import FACTS, answered_ok
+from tok_util import vocab_size, special_id
 
 
 def main():
@@ -30,8 +31,8 @@ def main():
     a = ap.parse_args()
 
     tok = Tokenizer.from_file(a.tok)
-    vocab = len(tok.get_vocab())
-    eos, pad = tok.token_to_id("[EOS]"), tok.token_to_id("[PAD]")
+    vocab = vocab_size(a.tok)
+    eos, pad = special_id(a.tok, "[EOS]"), special_id(a.tok, "[PAD]")
     m = FineMoE(vocab, a.d, a.ff, a.blocks, 1, a.seq, "gather")
     ck = torch.load(a.ckpt, map_location="cpu")
     m.load_state_dict(ck["model"]); m.eval()
