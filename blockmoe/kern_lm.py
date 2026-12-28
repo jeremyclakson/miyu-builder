@@ -99,10 +99,13 @@ def main():
     ap.add_argument("--ckpt", default=os.path.join(HERE, "kern_lm_ckpt.pt"))
     ap.add_argument("--resume", default=None)
     ap.add_argument("--device", default="cpu")
+    ap.add_argument("--amp", action="store_true", help="bf16 autocast on GPU")
     a = ap.parse_args()
 
-    if a.device != "cpu":
+    if a.device.startswith("privateuseone") or a.device == "br":
         import torch_br  # noqa
+    if a.device == "npu":
+        import torch_npu  # noqa
     torch.set_num_threads(min(16, os.cpu_count() or 4))
     dev = torch.device(a.device)
     torch.manual_seed(0)
@@ -198,8 +201,10 @@ def main():
             g["lr"] = lr_at(s)
         idx = torch.randint(0, X.shape[0], (min(a.batch, X.shape[0]),))
         x, y = X[idx].to(dev), Y[idx].to(dev)
-        logits, aux = m(x, return_aux=True)
-        loss = F.cross_entropy(logits.reshape(-1, vocab), y.reshape(-1)) + 0.02 * aux
+        with torch.autocast("cuda", dtype=torch.bfloat16,
+                            enabled=bool(a.amp) and dev.type == "cuda"):
+            logits, aux = m(x, return_aux=True)
+            loss = F.cross_entropy(logits.reshape(-1, vocab), y.reshape(-1)) + 0.02 * aux
         opt.zero_grad(); loss.backward(); opt.step()
         seen += y.numel()
         if s % a.log_every == 0:
