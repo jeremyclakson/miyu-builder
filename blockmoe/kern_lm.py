@@ -95,6 +95,7 @@ def main():
     ap.add_argument("--lr", type=float, default=3e-3)
     ap.add_argument("--steps", type=int, default=10000)
     ap.add_argument("--max-seconds", type=float, default=0)
+    ap.add_argument("--save-every-seconds", type=float, default=0)
     ap.add_argument("--log-every", type=int, default=100)
     ap.add_argument("--ckpt", default=os.path.join(HERE, "kern_lm_ckpt.pt"))
     ap.add_argument("--resume", default=None)
@@ -196,13 +197,14 @@ def main():
           (heldout(), fact_acc(), len(FACTS)), flush=True)
     m.train()
     t0 = time.time(); seen = 0
+    next_save = a.save_every_seconds
     for s in range(start, start + a.steps):
         for g in opt.param_groups:
             g["lr"] = lr_at(s)
         idx = torch.randint(0, X.shape[0], (min(a.batch, X.shape[0]),))
         x, y = X[idx].to(dev), Y[idx].to(dev)
-        with torch.autocast("cuda", dtype=torch.bfloat16,
-                            enabled=bool(a.amp) and dev.type == "cuda"):
+        ctx = torch.autocast("cuda", dtype=torch.bfloat16) if (a.amp and dev.type == "cuda") else __import__("contextlib").nullcontext()
+        with ctx:
             logits, aux = m(x, return_aux=True)
             loss = F.cross_entropy(logits.reshape(-1, vocab), y.reshape(-1)) + 0.02 * aux
         opt.zero_grad(); loss.backward(); opt.step()
@@ -211,6 +213,12 @@ def main():
             dt = time.time() - t0
             print("step %d loss %.4f heldout %.4f fact %d/%d | %.0f tok/s (%.0fs)" %
                   (s, loss.item(), heldout(), fact_acc(), len(FACTS), seen/max(1, dt), dt), flush=True)
+        if a.save_every_seconds and (time.time() - t0) >= next_save:
+            torch.save({"model": {k: v.cpu() for k, v in m.state_dict().items()},
+                        "opt": opt.state_dict(), "step": s + 1,
+                        "heldout": heldout(), "fact": fact_acc()}, a.ckpt)
+            print("PERIODIC_SAVE step %d" % (s + 1), flush=True)
+            next_save += a.save_every_seconds
         if a.max_seconds and (time.time() - t0) >= a.max_seconds:
             break
 
