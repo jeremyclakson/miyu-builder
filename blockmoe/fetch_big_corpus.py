@@ -30,6 +30,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--max-bytes", type=int, default=4_000_000_000)
     ap.add_argument("--max-chars", type=int, default=15000)
+    ap.add_argument("--max-chars-total", type=int, default=1_200_000_000)
     a = ap.parse_args()
 
     tmp = os.path.join(HERE, "corpus", "wiki_slice.bz2")
@@ -50,6 +51,9 @@ def main():
 
     seen = set(open(seenp, encoding="utf-8").read().splitlines()) if os.path.exists(seenp) else set()
     added, chars = 0, 0
+    if os.path.exists(out) and os.path.getsize(out) >= a.max_chars_total * 0.9:
+        print("wiki_big corpus already large enough", flush=True)
+        return
     with open(out, "a", encoding="utf-8") as fout, \
          open(seenp, "a", encoding="utf-8") as fseen:
         try:
@@ -74,6 +78,8 @@ def main():
                         fout.write(json.dumps({"text": clean, "src": "wiki_big"}, ensure_ascii=False) + "\n")
                         fseen.write(title + "\n")
                         added += 1; chars += len(clean)
+                        if chars >= a.max_chars_total:
+                            break
                 elem.clear()
         except (EOFError, OSError) as e:
             print("truncated bz2 tail ignored:", str(e)[:80], flush=True)

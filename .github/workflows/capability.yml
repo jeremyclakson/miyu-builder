@@ -23,7 +23,7 @@ jobs:
       - run: pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
       - run: pip install --quiet --upgrade "tokenizers>=0.20" requests rank_bm25 numpy
 
-      - name: restore checkpoint
+      - name: restore checkpoint + cached big corpus
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -31,27 +31,26 @@ jobs:
           rm -rf /tmp/ckpt_in
           gh run download -R "$GITHUB_REPOSITORY" -n capability-ckpt -D /tmp/ckpt_in || true
           [ -f /tmp/ckpt_in/kern_lm_ckpt.pt ] && cp /tmp/ckpt_in/kern_lm_ckpt.pt blockmoe/ || true
-          [ -f /tmp/ckpt_in/wiki_big_bytes.txt ] && cp /tmp/ckpt_in/wiki_big_bytes.txt blockmoe/ || true
+          [ -f /tmp/ckpt_in/wiki_big.jsonl ] && cp /tmp/ckpt_in/wiki_big.jsonl blockmoe/corpus/ || true
 
       - name: corpus + tokenizer + TRUE pretraining
         run: |
-          set -e
+          set -euo pipefail
           cd blockmoe
 
-          # 1. Grow REAL public corpus: full Wikipedia dump, +4GB coverage per round.
-          #    (Free public dump only; no model-generated text, no private code.)
-          NEXT=$(cat wiki_big_bytes.txt 2>/dev/null || echo 4000000000)
-          if [ "$NEXT" -le 24000000000 ]; then
-            echo "=== WIKIPEDIA FULL-TEXT SLICE ${NEXT} bytes ==="
-            timeout 2100 python -u fetch_big_corpus.py --max-bytes "$NEXT" || echo "BIG_FETCH_FAILED"
-            echo $((NEXT + 4000000000)) > wiki_big_bytes.txt
+          # 1. REAL full Wikipedia text (capped ~1.2GB chars, cached in artifact).
+          #    Only fetched when cache is missing. No model-generated text, no private code.
+          if [ ! -s corpus/wiki_big.jsonl ]; then
+            echo "=== FETCH WIKIPEDIA FULL TEXT ==="
+            timeout 2100 python -u fetch_big_corpus.py --max-bytes 4000000000 --max-chars-total 1200000000
+          else
+            echo "big corpus cached: $(wc -c < corpus/wiki_big.jsonl) bytes"
           fi
 
           # 2. Rebuild clean continuous text from all real sources (heldout excluded).
           python clean_corpus.py
 
-          # 3. Freeze OUR OWN BPE tokenizer once (never retrain -> token IDs stay stable
-          #    so checkpoints remain resumable across rounds).
+          # 3. Freeze OUR OWN BPE tokenizer once (stable token IDs across checkpoints).
           if [ ! -f kern_tok.json ]; then python train_bpe.py; fi
 
           # 4. TRUE from-scratch pretraining: self-owned BPE translator + 192-expert
@@ -60,8 +59,8 @@ jobs:
           [ -f kern_lm_ckpt.pt ] && RES="--resume kern_lm_ckpt.pt"
           python -u kern_lm.py --device cpu \
             --d 256 --ff 512 --blocks 192 --seq 256 --batch 16 \
-            --steps 20000 --lr 3e-3 --log-every 200 --max-seconds 17400 \
-            $RES --ckpt kern_lm_ckpt.pt 2>&1 | tail -60 | tee cap_eval.txt
+            --steps 20000 --lr 3e-3 --log-every 100 --max-seconds 17400 \
+            $RES --ckpt kern_lm_ckpt.pt 2>&1 | tee cap_eval.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -71,7 +70,7 @@ jobs:
             blockmoe/kern_lm_ckpt.pt
             blockmoe/cap_eval.txt
             blockmoe/kern_tok.json
-            blockmoe/wiki_big_bytes.txt
+            blockmoe/corpus/wiki_big.jsonl
           if-no-files-found: warn
 
       - name: chain next
@@ -85,7 +84,6 @@ jobs:
                   -q '.[1:] | map(select(.=="failure")) | length' || echo 0)
           if [ "${fails:-0}" -ge 3 ]; then echo "3 fails, stop"; exit 0; fi
           gh workflow run capability.yml -R "$GITHUB_REPOSITORY"
-          # mutual waking: if harvest chain is dead, restart it too (no local PC needed)
           hactive=$(gh run list -R "$GITHUB_REPOSITORY" -w harvest.yml -L 3 --json status \
                     -q 'map(select(.=="in_progress" or .=="queued")) | length' || echo 0)
           if [ "${hactive:-0}" -eq 0 ]; then gh workflow run harvest.yml -R "$GITHUB_REPOSITORY"; fi

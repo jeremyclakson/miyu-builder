@@ -106,7 +106,7 @@ def main():
     dev = torch.device(a.device)
     torch.manual_seed(0)
     tok = Tokenizer.from_file(a.tok)
-    vocab = tok.get_vocab_size()
+    vocab = len(tok.get_vocab())
     eos = tok.token_to_id("[EOS]")
     pad = tok.token_to_id("[PAD]")
 
