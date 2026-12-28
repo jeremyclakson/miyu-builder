@@ -108,6 +108,16 @@ step 11200=3/8, 11600=5/8, 12000=3/8, 12400=2/8, 12800=2/8。
   （clean_corpus.py），重训 BPE 并重启 Actions 长作业（run 52117903838）。
   距能生成通顺语言仍需数量级 token 量，不提前宣称任何能力。
 
+### 2026-12-28 运维排障（诚实记录）
+- 昨天 Actions 连续数十轮空转：新版 `tokenizers` 删除 `get_vocab_size()`，
+  且 bash 管道缺 `pipefail` 使 Python 崩溃仍报 success，自链未触发止损。
+  已修（3e3bd22）：`len(tok.get_vocab())`、`set -euo pipefail`、
+  Wikipedia 全文大语料改由 artifact 缓存复用（上限 ~1.2GB 文本）。
+- SenseNova 6.9 基线实测（仅作裁判，不作训练数据/老师）：
+  18 条真实事实 ExactMatch = **17/18**（Kern 当前 0/18）。
+  200 题 heldout 宽集基线因 opencode CLI 偶发挂起改为 60 题容错跑。
+- 修复后真预训练 run 52287211738 运行中。
+
 ### 运维
 - GitHub 双链（capability + harvest）互唤醒已生效，关机期间持续 success，未断。
 - 闹钟 aut_274df507400188g2f8oQyNeAeX 每 30 分钟兜底。
