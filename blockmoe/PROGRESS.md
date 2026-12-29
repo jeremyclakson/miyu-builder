@@ -118,6 +118,19 @@ step 11200=3/8, 11600=5/8, 12000=3/8, 12400=2/8, 12800=2/8。
   200 题 heldout 宽集基线因 opencode CLI 偶发挂起改为 60 题容错跑。
 - 修复后真预训练 run 52287211738 运行中。
 
+### 2026-12-29 新路线：KernBrain（连续内部世界 + 内部考场）
+- 用户明确：GPU 全给新模型，不给记忆（错误会沉淀成负债），暂不追通用，
+  先追平现有模型在可验证工具任务上的效果；架构必须完全不同于"权重里选词"。
+- `kern_brain.py`：无 LM head、无词表 softmax、无 next-token CE；
+  $d=768$ 连续状态 + $K$ 条并行假设 × $L$ 步内部演化；
+  目标 = 连续潜状态预测 + 真实问答对比 + 假设多样性；输出为结构化动作/候选，语言仅作薄翻译边界。
+- **原生壁仞**：禁用 `nn.TransformerEncoderLayer`（SUPA 不支持会回退 CPU）与
+  `torch.eye/masked_fill`，改 `NativeBlock`（Linear/matmul/softmax/LayerNorm/GELU）与 `bmm` 多样性，日志无 `to_cpu_fallback`。
+- 利用率诊断：稳态 40%、周期性 0% = 每 200 步 570 次 batch=1 评测 + 每步 3 次小 forward +
+  现分词。已改预分词 + 每步单次大 forward + 批量评测。
+- 数据：Common Crawl 10 线程 120 WARC → 89,938 篇 / 173.7M 字符；
+  本地 arXiv+PubMed 13,647 篇 / 22.9M 字符；Wikipedia 8GB 在 OpenI 被限流（8MB/17min）放弃。
+
 ### 路线铁律（用户 2026-12-29 明确）
 **预训练完成之前，主线只有预训练；预训练完成之后，剩下的全部是微调。**
 - 阶段一（唯一主线）：大规模真实高信号语料上的自研预训练

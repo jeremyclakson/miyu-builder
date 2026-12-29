@@ -73,7 +73,8 @@ class NativeBlock(nn.Module):
     """SUPA-native attention+MLP using only Linear/matmul/softmax/LayerNorm."""
     def __init__(self, d, heads, ff):
         super().__init__()
-        self.h, self.e = heads, d // heads
+        self.h = heads if d % heads == 0 else 1
+        self.e = d // self.h
         self.ln1, self.ln2 = nn.LayerNorm(d), nn.LayerNorm(d)
         self.qkv = nn.Linear(d, 3 * d)
         self.proj = nn.Linear(d, d)
@@ -181,7 +182,7 @@ def main():
             ids = tok.encode(t).ids
             if len(ids) >= a.seq * 2 + 20:
                 docs.append(ids)
-    # ---- real Q&A pairs (grounded contrast) ----
+    # ---- real Q&A pairs (grounded contrast), pre-tokenized once ----
     qas = []
     if os.path.exists(a.qa):
         for l in open(a.qa, encoding="utf-8"):
@@ -193,7 +194,8 @@ def main():
             if p.startswith("Q:") and 2 <= len(ans) <= 120:
                 q = p[2:].split("\n")[0].strip()
                 if len(q) > 12:
-                    qas.append((q, ans))
+                    qas.append((tok.encode("Question: " + q + "\nCandidate: ").ids,
+                                tok.encode(ans).ids[:64], ans))
     print("corpus docs", len(docs), "real QA", len(qas), flush=True)
     if not docs or not qas:
         print("NOT ENOUGH DATA"); return
@@ -207,70 +209,62 @@ def main():
     npar = sum(p.numel() for p in m.parameters())
     print("params %.1fM" % (npar / 1e6), flush=True)
 
-    def score_pairs(items):
-        """items: list of (prompt_text, candidate_text) -> (B,K) scores"""
-        rows = [enc(tok, p + "\nCandidate: " + c, a.seq) for p, c in items]
-        x = pad(rows, a.seq, pad_id).to(dev)
-        with torch.no_grad():
-            return m(x)
+    # pre-tokenize external benchmark once
+    ans_pool = [x[0] for _, x, _ in FACTS] + [str(r["answer"]) for r in bench]
+    bench_tok = [(tok.encode("Fill in the blank: " + str(r["question"]) + "\nCandidate: ").ids,
+                  tok.encode(str(r["answer"])).ids[:64]) for r in bench[:100]]
+    fact_tok = [(tok.encode("Question: " + q + "\nCandidate: ").ids,
+                 [tok.encode(allans[(i + j) % len(allans)]).ids[:64] for j in range(4)])
+                for i, (q, allans, _) in enumerate([(q, [x[0] for _, x, _ in FACTS], w)
+                                                    for q, x, w in FACTS])]
 
     def evaluate():
+        """ONE batched forward for all external questions (no GPU idle gaps)."""
         m.eval()
-        ans_pool = [a for _, a, _ in FACTS] + [r["answer"] for r in bench]
-        f_ok = 0
-        for i, (q, ans, word) in enumerate(FACTS):
-            cands = [ans[0] if isinstance(ans, list) else ans]
-            # same 4-choice set as CE baseline
-            allans = [x[0] for _, x, _ in FACTS]
-            cands = [allans[i]] + [allans[(i + j + 1) % len(allans)] for j in range(3)]
-            items = [("Question: " + q, c) for c in cands]
-            sc = score_pairs(items)
+        rows, groups = [], []
+        for qids, cands in fact_tok:
+            st = len(rows)
+            rows.extend([qids + c for c in cands]); groups.append((st, 4, True))
+        for qids, pos in bench_tok:
+            st = len(rows)
+            negs = [tok.encode(ans_pool[rng.randrange(len(ans_pool))]).ids[:64] for _ in range(4)]
+            rows.extend([qids + pos] + [qids + n for n in negs])
+            groups.append((st, 5, False))
+        x = pad(rows, a.seq, pad_id).to(dev)
+        with torch.no_grad():
+            sc = m(x)                                   # (N,K)
             best = sc.max(dim=1).values
-            f_ok += int(best.argmax().item() == 0)
-        b_ok = 0
-        for r in bench[:100]:
-            cands = [str(r["answer"])] + [str(ans_pool[rng.randrange(len(ans_pool))]) for _ in range(4)]
-            cands = list(dict.fromkeys(cands))
-            if len(cands) < 2:
-                continue
-            sc = score_pairs([(r["question"], c) for c in cands])
-            b_ok += int(sc.max(dim=1).values.argmax().item() == 0)
+        f_ok = sum(int(best[st:st+nc].argmax().item() == 0) for st, nc, isf in groups if isf)
+        b_ok = sum(int(best[st:st+nc].argmax().item() == 0) for st, nc, isf in groups if not isf)
         m.train()
-        return f_ok, b_ok, max(1, min(100, len(bench)))
+        return f_ok, b_ok, len(bench_tok)
 
     print("BEFORE fact %d/18 heldout200 %d/%d" % evaluate(), flush=True)
     m.train(); t0 = time.time()
+    B = max(4, a.batch // 6)  # a.batch = total rows per step; 6 rows per example
 
     for s in range(a.steps):
-        # ---- objective 1: continuous latent prediction (unlabeled real text) ----
-        d1, d2 = rng.sample(docs, 2)[:2] if len(docs) >= 2 else (docs[0], docs[0])
-        cut = max(1, len(d1) // 2)
-        x = pad([d1[: a.seq]], a.seq, pad_id).to(dev)
-        y = pad([d1[cut: cut + a.seq]], a.seq, pad_id).to(dev)
-        # ---- objective 2: grounded contrastive exam (real Q&A, hard negatives) ----
-        qi = rng.randrange(len(qas))
-        q, pos = qas[qi]
-        negs = []
-        for _ in range(3):
-            _, n = qas[rng.randrange(len(qas))]
-            if n != pos:
-                negs.append(n)
-        negs = (negs + [qas[rng.randrange(len(qas))][1] for _ in range(3)])[:3]
-        cands = [pos] + negs
-        rows = [enc(tok, "Question: " + q + "\nCandidate: " + c, a.seq) for c in cands]
-        xc = pad(rows, a.seq, pad_id).to(dev)
-
-        with torch.no_grad():
-            hy = m.emb(y) + m.pos(torch.arange(a.seq, device=dev)[None, :])
-            for blk in m.enc:
-                hy = blk(hy)
-            target = m.eln(hy).mean(dim=1)
-        sc, Z, pred = m(x, return_z=True)
-        loss_pred = 1.0 - F.cosine_similarity(pred, target).mean()
-        sc_c, Z_c, _ = m(xc, return_z=True)
-        loss_rank = F.cross_entropy(sc_c.max(dim=1).values.unsqueeze(0),
-                                    torch.zeros(1, dtype=torch.long, device=dev))
-        loss_div = m.diversity(Z_c)
+        rows = []
+        for _ in range(B):
+            d1 = docs[rng.randrange(len(docs))]
+            cut = max(1, len(d1) // 2)
+            rows.append(d1[: a.seq])                    # row 0: current chunk
+            rows.append(d1[cut: cut + a.seq])           # row 1: future chunk
+            qi = rng.randrange(len(qas))
+            qids, pos, _ = qas[qi]
+            rows.append(qids + pos)                     # row 2: correct candidate
+            for _ in range(3):
+                nq, nc, _ = qas[rng.randrange(len(qas))]
+                rows.append(qids + nc)                  # rows 3-5: hard negatives
+        x = pad(rows, a.seq, pad_id).to(dev)
+        # ONE native forward for all objectives
+        sc, Z, pred = m(x, return_z=True)               # (6B,K), (6B,K,d), (6B,d)
+        pv = pred.view(B, 6, -1)
+        loss_pred = (1.0 - F.cosine_similarity(pv[:, 0], pv[:, 1].detach(), dim=-1)).mean()
+        best = sc.view(B, 6, a.K).max(dim=2).values     # (B,6)
+        loss_rank = F.cross_entropy(best[:, 2:6],
+                                    torch.zeros(B, dtype=torch.long, device=dev))
+        loss_div = m.diversity(Z)
         loss = loss_pred + loss_rank + 0.15 * loss_div
         opt.zero_grad(); loss.backward(); opt.step()
 
