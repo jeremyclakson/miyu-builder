@@ -21,65 +21,41 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install --quiet "tokenizers==0.23.3" requests rank_bm25 numpy
+      - run: pip install --quiet "tokenizers==0.23.3" requests numpy
 
-      - name: restore checkpoint + cached big corpus
+      - name: restore Brain checkpoint
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          rm -rf /tmp/ckpt_in
+          rm -rf /tmp/ckpt_in /tmp/brain_in
           gh run download -R "$GITHUB_REPOSITORY" -n capability-ckpt -D /tmp/ckpt_in || true
-          [ -f /tmp/ckpt_in/kern_lm_ckpt.pt ] && cp /tmp/ckpt_in/kern_lm_ckpt.pt blockmoe/ || true
-          # Pick up the OpenI GPU checkpoint (auto-pulled every 10 min, no local PC)
-          gh release download openi-ckpt-20000 -R "$GITHUB_REPOSITORY" -p "*.pt" -D /tmp/openi_in || true
-          if [ -f /tmp/openi_in/openi_ckpt.pt ]; then
-            python -c "import torch,os,shutil; a='blockmoe/kern_lm_ckpt.pt'; b='/tmp/openi_in/openi_ckpt.pt'; sa=int(torch.load(a,map_location='cpu',weights_only=False).get('step',0)) if os.path.exists(a) else -1; sb=int(torch.load(b,map_location='cpu',weights_only=False).get('step',0)); print('ckpt steps: actions',sa,'openi',sb); shutil.copyfile(b,a) if sb>sa else None"
+          [ -f /tmp/ckpt_in/brain_ckpt.pt ] && cp /tmp/ckpt_in/brain_ckpt.pt blockmoe/ || true
+          # Auto-published by the local handoff from OpenI Biren GPU
+          gh release download brain-ckpt-latest -R "$GITHUB_REPOSITORY" -p "*.pt" -D /tmp/brain_in || true
+          if [ -f /tmp/brain_in/brain_ckpt.pt ]; then
+            python -c "import torch,os,shutil; a='blockmoe/brain_ckpt.pt'; b='/tmp/brain_in/brain_ckpt.pt'; sa=int(torch.load(a,map_location='cpu',weights_only=False).get('step',0)) if os.path.exists(a) else -1; sb=int(torch.load(b,map_location='cpu',weights_only=False).get('step',0)); print('steps: actions',sa,'openi',sb); shutil.copyfile(b,a) if sb>sa else None"
           fi
-          gh run download -R "$GITHUB_REPOSITORY" -n wiki-big-cache -D /tmp/wiki_in || true
-          [ -f /tmp/wiki_in/wiki_big.jsonl ] && cp /tmp/wiki_in/wiki_big.jsonl blockmoe/corpus/ || true
 
-      - name: prepare real corpus + own tokenizer
-        run: |
-          set -euo pipefail
-          cd blockmoe
-          if [ ! -s corpus/wiki_big.jsonl ]; then
-            echo "=== FETCH WIKIPEDIA FULL TEXT ==="
-            timeout 2100 python -u fetch_big_corpus.py --max-bytes 4000000000 --max-chars-total 1200000000
-          else
-            echo "big corpus cached: $(wc -c < corpus/wiki_big.jsonl) bytes"
-          fi
-          python clean_corpus.py
-          if [ ! -f kern_tok.json ]; then python train_bpe.py; fi
-
-      - name: cache big corpus (even if training later fails)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: wiki-big-cache
-          retention-days: 2
-          path: blockmoe/corpus/wiki_big.jsonl
-          if-no-files-found: warn
-
-      - name: TRUE pretraining (resumable)
+      - name: TRUE pretraining (KernBrain, resumable)
         run: |
           set -euo pipefail
           cd blockmoe
           RES=""
-          [ -f kern_lm_ckpt.pt ] && RES="--resume kern_lm_ckpt.pt"
-          python -u kern_lm.py --device cpu \
-            --d 256 --ff 512 --blocks 192 --seq 256 --batch 16 \
-            --steps 20000 --lr 3e-3 --log-every 100 --max-seconds 17400 \
-            $RES --ckpt kern_lm_ckpt.pt 2>&1 | tee cap_eval.txt
+          [ -f brain_ckpt.pt ] && RES="--resume brain_ckpt.pt"
+          python -u kern_brain.py --device cpu \
+            --data code_focus.jsonl --qa qa_all.jsonl --tok kern_tok.json \
+            --d 768 --ff 768 --K 8 --L 2 --seq 192 --batch 48 \
+            --steps 2000 --lr 2e-3 --log-every 200 --max-seconds 15000 \
+            --save-every-seconds 1200 $RES --ckpt brain_ckpt.pt 2>&1 | tee cap_eval.txt
 
       - uses: actions/upload-artifact@v4
         with:
           name: capability-ckpt
           retention-days: 2
           path: |
-            blockmoe/kern_lm_ckpt.pt
+            blockmoe/brain_ckpt.pt
             blockmoe/cap_eval.txt
-            blockmoe/kern_tok.json
           if-no-files-found: warn
 
       - name: chain next

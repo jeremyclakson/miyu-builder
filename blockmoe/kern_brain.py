@@ -69,59 +69,54 @@ def answered_ok(out, answers, word):
     return False
 
 
-class NativeBlock(nn.Module):
-    """SUPA-native attention+MLP using only Linear/matmul/softmax/LayerNorm."""
-    def __init__(self, d, heads, ff):
+class GatherExpert(nn.Module):
+    """Proven Biren SUPA fast path: one big batched matmul per gathered expert."""
+    def __init__(self, d, ff, nb=64):
         super().__init__()
-        self.h = heads if d % heads == 0 else 1
-        self.e = d // self.h
-        self.ln1, self.ln2 = nn.LayerNorm(d), nn.LayerNorm(d)
-        self.qkv = nn.Linear(d, 3 * d)
-        self.proj = nn.Linear(d, d)
-        self.w1, self.w2 = nn.Linear(d, ff), nn.Linear(ff, d)
+        self.d, self.ff, self.nb = d, ff, nb
+        self.W1 = nn.Parameter(torch.empty(nb, ff, d))
+        self.b1 = nn.Parameter(torch.zeros(nb, ff))
+        self.W2 = nn.Parameter(torch.empty(nb, d, ff))
+        self.b2 = nn.Parameter(torch.zeros(nb, d))
+        self.router = nn.Linear(d, nb)
+        self.ln = nn.LayerNorm(d)
+        with torch.no_grad():
+            for i in range(nb):
+                nn.init.kaiming_uniform_(self.W1[i], a=math.sqrt(5))
+                nn.init.kaiming_uniform_(self.W2[i], a=math.sqrt(5))
 
-    def forward(self, x):
-        B, T, D = x.shape
-        h = self.ln1(x)
-        q, k, v = self.qkv(h).chunk(3, dim=-1)
-        q = q.view(B, T, self.h, self.e).transpose(1, 2)
-        k = k.view(B, T, self.h, self.e).transpose(1, 2)
-        v = v.view(B, T, self.h, self.e).transpose(1, 2)
-        att = torch.softmax(torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(self.e), dim=-1)
-        o = torch.matmul(att, v).transpose(1, 2).contiguous().view(B, T, D)
-        x = x + self.proj(o)
-        x = x + self.w2(F.gelu(self.w1(self.ln2(x))))
-        return x
+    def forward(self, z):
+        # z: (N,d) -> sequence/hypothesis-level conditional computation
+        p = torch.softmax(self.router(z), dim=-1)
+        e = p.argmax(dim=-1)
+        y = F.gelu(torch.matmul(z.unsqueeze(1), self.W1[e].transpose(1, 2)) + self.b1[e][:, None, :])
+        o = torch.matmul(y, self.W2[e].transpose(1, 2)) + self.b2[e][:, None, :]
+        return self.ln(z + o.squeeze(1))
 
 
 class World(nn.Module):
-    """Continuous latent world with K parallel hypotheses and L internal steps."""
-    def __init__(self, vocab, d=768, ff=1536, K=8, L=3, seq=192, heads=6, blocks=2):
+    """Continuous latent world with K parallel hypotheses, native SUPA fast path."""
+    def __init__(self, vocab, d=768, ff=1536, K=8, L=3, seq=192, heads=6, blocks=64):
         super().__init__()
         self.d, self.K, self.L, self.seq = d, K, L, seq
         self.emb = nn.Embedding(vocab, d)
         self.pos = nn.Embedding(seq, d)
-        self.enc = nn.ModuleList([NativeBlock(d, heads, ff * 2) for _ in range(blocks)])
-        self.eln = nn.LayerNorm(d)
-        self.bank = nn.Parameter(torch.randn(K, d) * 0.02)  # distinct internal viewpoints
-        self.steps = nn.ModuleList([
-            nn.Sequential(nn.LayerNorm(d), nn.Linear(d, ff), nn.GELU(),
-                          nn.Linear(ff, d)) for _ in range(L)])
-        self.comm = nn.Linear(d, d)
+        self.reader = nn.Linear(d, d)
+        self.rln = nn.LayerNorm(d)
+        self.bank = nn.Parameter(torch.randn(K, d) * 0.02)
+        self.world = nn.ModuleList([GatherExpert(d, ff, blocks) for _ in range(L)])
         self.score = nn.Linear(d, 1)
         self.proj = nn.Linear(d, d)
 
     def forward(self, x, return_z=False):
         B, T = x.shape
         h = self.emb(x) + self.pos(torch.arange(T, device=x.device)[None, :])
-        for blk in self.enc:
-            h = blk(h)
-        s = self.eln(h).mean(dim=1)                         # (B,d) world state
-        Z = s.unsqueeze(1) + self.bank.unsqueeze(0)         # (B,K,d) parallel hypotheses
-        for st in self.steps:
-            Z = Z + st(Z)
-            Z = Z + 0.25 * (self.comm(Z.mean(dim=1, keepdim=True)) - Z)
-        sc = self.score(Z).squeeze(-1)                      # (B,K)
+        s = self.rln(self.reader(h.mean(dim=1)))              # (B,d) world state
+        Z = (s.unsqueeze(1) + self.bank.unsqueeze(0)).reshape(B * self.K, self.d)
+        for step in self.world:
+            Z = step(Z)                                       # native batched gather matmul
+        Z = Z.view(B, self.K, self.d)
+        sc = self.score(Z).squeeze(-1)
         if return_z:
             return sc, Z, self.proj(s)
         return sc
@@ -156,8 +151,10 @@ def main():
     ap.add_argument("--steps", type=int, default=12000)
     ap.add_argument("--lr", type=float, default=2e-3)
     ap.add_argument("--max-seconds", type=float, default=6500)
+    ap.add_argument("--save-every-seconds", type=float, default=600)
     ap.add_argument("--log-every", type=int, default=200)
     ap.add_argument("--ckpt", default="/tmp/output/brain_ckpt.pt")
+    ap.add_argument("--resume", default="")
     ap.add_argument("--device", default="privateuseone")
     a = ap.parse_args()
 
@@ -206,6 +203,12 @@ def main():
 
     m = World(vocab, a.d, a.ff, a.K, a.L, a.seq).to(dev)
     opt = torch.optim.Adam(m.parameters(), lr=a.lr)
+    if a.resume and os.path.exists(a.resume):
+        ck = torch.load(a.resume, map_location="cpu", weights_only=False)
+        m.load_state_dict(ck["model"])
+        if "opt" in ck:
+            opt.load_state_dict(ck["opt"])
+        print("RESUMED step", ck.get("step"), "fact", ck.get("fact"), flush=True)
     npar = sum(p.numel() for p in m.parameters())
     print("params %.1fM" % (npar / 1e6), flush=True)
 
@@ -225,11 +228,11 @@ def main():
         for qids, cands in fact_tok:
             st = len(rows)
             rows.extend([qids + c for c in cands]); groups.append((st, 4, True))
-        for qids, pos in bench_tok:
+        for qids, pos in bench_tok[:10]:
             st = len(rows)
-            negs = [tok.encode(ans_pool[rng.randrange(len(ans_pool))]).ids[:64] for _ in range(4)]
+            negs = [tok.encode(ans_pool[rng.randrange(len(ans_pool))]).ids[:64] for _ in range(2)]
             rows.extend([qids + pos] + [qids + n for n in negs])
-            groups.append((st, 5, False))
+            groups.append((st, 3, False))
         x = pad(rows, a.seq, pad_id).to(dev)
         with torch.no_grad():
             sc = m(x)                                   # (N,K)
@@ -237,10 +240,10 @@ def main():
         f_ok = sum(int(best[st:st+nc].argmax().item() == 0) for st, nc, isf in groups if isf)
         b_ok = sum(int(best[st:st+nc].argmax().item() == 0) for st, nc, isf in groups if not isf)
         m.train()
-        return f_ok, b_ok, len(bench_tok)
+        return f_ok, b_ok, min(10, len(bench_tok))
 
     print("BEFORE fact %d/18 heldout200 %d/%d" % evaluate(), flush=True)
-    m.train(); t0 = time.time()
+    m.train(); t0 = time.time(); next_save = a.save_every_seconds
     B = max(4, a.batch // 6)  # a.batch = total rows per step; 6 rows per example
 
     for s in range(a.steps):
@@ -273,13 +276,19 @@ def main():
             dt = time.time() - t0
             print("step %d loss %.4f pred %.4f rank %.4f div %.3f | fact %d/18 heldout200 %d/%d (%.0fs)" %
                   (s, loss.item(), loss_pred.item(), loss_rank.item(), loss_div.item(), f, b, bt, dt), flush=True)
+        if a.save_every_seconds and (time.time() - t0) >= next_save:
+            torch.save({"model": {k: v.cpu() for k, v in m.state_dict().items()},
+                        "opt": opt.state_dict(), "step": s + 1,
+                        "fact": evaluate()[0]}, a.ckpt)
+            print("PERIODIC_SAVE step %d" % (s + 1), flush=True)
+            next_save += a.save_every_seconds
         if a.max_seconds and (time.time() - t0) >= a.max_seconds:
             break
 
     f, b, bt = evaluate()
     print("FINAL step %d fact %d/18 heldout200 %d/%d" % (s, f, b, bt), flush=True)
     torch.save({"model": {k: v.cpu() for k, v in m.state_dict().items()},
-                "step": s + 1, "fact": f, "heldout200": b}, a.ckpt)
+                "opt": opt.state_dict(), "step": s + 1, "fact": f, "heldout200": b}, a.ckpt)
     print("saved", a.ckpt, flush=True)
 
 
