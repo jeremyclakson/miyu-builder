@@ -189,6 +189,7 @@ HTML5
 HTTP
 HTTP 404
 HTTP cookie
+HTTP/2
 HTTP/3
 HTTPS
 Handle leak
