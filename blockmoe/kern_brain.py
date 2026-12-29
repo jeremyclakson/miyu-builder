@@ -244,7 +244,7 @@ def main():
 
     print("BEFORE fact %d/18 heldout200 %d/%d" % evaluate(), flush=True)
     m.train(); t0 = time.time(); next_save = a.save_every_seconds
-    B = max(4, a.batch // 6)  # a.batch = total rows per step; 6 rows per example
+    B = max(3, a.batch // 9)  # a.batch = total rows per step; 9 rows per example
 
     for s in range(a.steps):
         rows = []
@@ -252,20 +252,27 @@ def main():
             d1 = docs[rng.randrange(len(docs))]
             cut = max(1, len(d1) // 2)
             rows.append(d1[: a.seq])                    # row 0: current chunk
-            rows.append(d1[cut: cut + a.seq])           # row 1: future chunk
+            rows.append(d1[cut: cut + a.seq])           # row 1: future chunk (positive)
+            for _ in range(3):
+                dn = docs[rng.randrange(len(docs))]
+                rows.append(dn[: a.seq])                # rows 2-4: random doc negatives
             qi = rng.randrange(len(qas))
             qids, pos, _ = qas[qi]
-            rows.append(qids + pos)                     # row 2: correct candidate
+            rows.append(qids + pos)                     # row 5: correct candidate
             for _ in range(3):
                 nq, nc, _ = qas[rng.randrange(len(qas))]
-                rows.append(qids + nc)                  # rows 3-5: hard negatives
+                rows.append(qids + nc)                  # rows 6-8: hard negatives
         x = pad(rows, a.seq, pad_id).to(dev)
         # ONE native forward for all objectives
-        sc, Z, pred = m(x, return_z=True)               # (6B,K), (6B,K,d), (6B,d)
-        pv = pred.view(B, 6, -1)
-        loss_pred = (1.0 - F.cosine_similarity(pv[:, 0], pv[:, 1].detach(), dim=-1)).mean()
-        best = sc.view(B, 6, a.K).max(dim=2).values     # (B,6)
-        loss_rank = F.cross_entropy(best[:, 2:6],
+        sc, Z, pred = m(x, return_z=True)               # (9B,K), (9B,K,d), (9B,d)
+        pv = pred.view(B, 9, -1)
+        cur = pv[:, 0]
+        tg = pv[:, [1, 2, 3, 4]].detach()               # 1 pos + 3 neg, detached
+        nce = torch.bmm(F.normalize(tg, dim=-1),
+                        F.normalize(cur, dim=-1).unsqueeze(-1)).squeeze(-1) / 0.07
+        loss_pred = F.cross_entropy(nce, torch.zeros(B, dtype=torch.long, device=dev))
+        best = sc.view(B, 9, a.K).max(dim=2).values     # (B,9)
+        loss_rank = F.cross_entropy(best[:, 5:9],
                                     torch.zeros(B, dtype=torch.long, device=dev))
         loss_div = m.diversity(Z)
         loss = loss_pred + loss_rank + 0.15 * loss_div
