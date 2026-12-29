@@ -34,14 +34,7 @@ jobs:
           # Pick up the OpenI GPU checkpoint (auto-pulled every 10 min, no local PC)
           gh run download -R "$GITHUB_REPOSITORY" -w pull_openi.yml -n openi-ckpt -D /tmp/openi_in || true
           if [ -f /tmp/openi_in/openi_ckpt.pt ]; then
-            python -c "
-import torch,os,shutil
-a,b='blockmoe/kern_lm_ckpt.pt','/tmp/openi_in/openi_ckpt.pt'
-sa=int(torch.load(a,map_location='cpu',weights_only=False).get('step',0)) if os.path.exists(a) else -1
-sb=int(torch.load(b,map_location='cpu',weights_only=False).get('step',0))
-print('ckpt steps: actions',sa,'openi',sb)
-if sb>sa: shutil.copyfile(b,a); print('USING OPENI CKPT')
-"
+            python -c "import torch,os,shutil; a='blockmoe/kern_lm_ckpt.pt'; b='/tmp/openi_in/openi_ckpt.pt'; sa=int(torch.load(a,map_location='cpu',weights_only=False).get('step',0)) if os.path.exists(a) else -1; sb=int(torch.load(b,map_location='cpu',weights_only=False).get('step',0)); print('ckpt steps: actions',sa,'openi',sb); shutil.copyfile(b,a) if sb>sa else None"
           fi
           gh run download -R "$GITHUB_REPOSITORY" -n wiki-big-cache -D /tmp/wiki_in || true
           [ -f /tmp/wiki_in/wiki_big.jsonl ] && cp /tmp/wiki_in/wiki_big.jsonl blockmoe/corpus/ || true
