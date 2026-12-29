@@ -1,8 +1,6 @@
 name: Pull OpenI GPU checkpoint (no local PC)
 
 on:
-  schedule:
-    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 permissions:
