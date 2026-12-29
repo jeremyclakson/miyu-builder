@@ -118,6 +118,18 @@ step 11200=3/8, 11600=5/8, 12000=3/8, 12400=2/8, 12800=2/8。
   200 题 heldout 宽集基线因 opencode CLI 偶发挂起改为 60 题容错跑。
 - 修复后真预训练 run 52287211738 运行中。
 
+### 2026-12-29 OpenI Biren GPU 实测 + 权重抢救
+- OpenI 新任务 983183 是旧 981913 同盘重排，抢救出完整权重
+  `/tmp/code/kern/kern_lm_ckpt.pt`（658MB，**step 20000，heldout 4.912**），
+  已复制到结果目录 `/tmp/output/`，并拉回本地发布 GitHub Release
+  `openi-ckpt-20000`，Actions 自动从该 Release 续训。
+- Biren 实测 **93k tok/s**（Actions CPU ~500–1000 tok/s，约 70–100×）。
+- 在同一份 10.2M tokens 小语料上从 step 20000 续训到 39999：
+  heldout **4.912 → 5.876**（过拟合），证明必须扩语料而非刷步数。
+- 四类大源可达性：arXiv/PubMed/CommonCrawl/Wikipedia EN+ZH 直连 200；
+  HuggingFace 与 hf-mirror 不可达。已写 `ingest_all.py` + `merge_v2.py`
+  做统一清洗/质量过滤/文档级去重/heldout 排除，改在本地采集后上传 OpenI。
+
 ### 运维
 - GitHub 双链（capability + harvest）互唤醒已生效，关机期间持续 success，未断。
 - 闹钟 aut_274df507400188g2f8oQyNeAeX 每 30 分钟兜底。
