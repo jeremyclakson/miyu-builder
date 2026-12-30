@@ -72,7 +72,10 @@ def load_stream(path, tok, seq, eos, limit=None):
         for i, line in enumerate(f):
             if limit and i >= limit:
                 break
-            text = json.loads(line)["text"]
+            try:
+                text = json.loads(line)["text"]
+            except Exception:
+                continue
             ids = tok.encode(text).ids
             if len(ids) > 40:
                 raw.extend(ids)
@@ -115,20 +118,35 @@ def main():
     eos = special_id(a.tok, "[EOS]")
     pad = special_id(a.tok, "[PAD]")
 
-    # physical heldout: last 1500 docs never packed into training stream
-    with open(a.data, encoding="utf-8") as f:
-        ndocs = sum(1 for _ in f)
-    nh = min(1500, max(100, ndocs // 20))
-    import itertools
-    train_part = os.path.join(HERE, "train_part.jsonl")
-    tail = os.path.join(HERE, "heldout_tail.jsonl")
-    with open(a.data, encoding="utf-8") as fin, \
-         open(train_part, "w", encoding="utf-8") as ftr, \
-         open(tail, "w", encoding="utf-8") as fho:
-        for i, line in enumerate(fin):
-            (ftr if i < ndocs - nh else fho).write(line)
-    X, Y = load_stream(train_part, tok, a.seq, eos)
-    Xh, Yh = load_stream(tail, tok, a.seq, eos)
+    # token-window cache keyed by (data path, size, mtime, seq): avoids re-tokenizing
+    # hundreds of MB on every checkpoint refresh/restart.
+    cache = os.path.join(HERE, "lang_cache.pt")
+    key = (os.path.abspath(a.data), os.path.getsize(a.data),
+           int(os.path.getmtime(a.data)), a.seq)
+    if os.path.exists(cache):
+        try:
+            ck = torch.load(cache, map_location="cpu", weights_only=False)
+            if ck.get("key") == key:
+                X, Y, Xh, Yh = ck["X"], ck["Y"], ck["Xh"], ck["Yh"]
+                print("TOKEN CACHE HIT", X.shape[0], "windows", flush=True)
+        except Exception:
+            pass
+    if "X" not in locals():
+        # physical heldout: last 1500 docs never packed into training stream
+        with open(a.data, encoding="utf-8") as f:
+            ndocs = sum(1 for _ in f)
+        nh = min(1500, max(100, ndocs // 20))
+        train_part = os.path.join(HERE, "train_part.jsonl")
+        tail = os.path.join(HERE, "heldout_tail.jsonl")
+        with open(a.data, encoding="utf-8") as fin, \
+             open(train_part, "w", encoding="utf-8") as ftr, \
+             open(tail, "w", encoding="utf-8") as fho:
+            for i, line in enumerate(fin):
+                (ftr if i < ndocs - nh else fho).write(line)
+        X, Y = load_stream(train_part, tok, a.seq, eos)
+        Xh, Yh = load_stream(tail, tok, a.seq, eos)
+        torch.save({"key": key, "X": X, "Y": Y, "Xh": Xh, "Yh": Yh}, cache)
+        print("TOKEN CACHE SAVED", flush=True)
 
     print("device %s | vocab %d | train windows %d | heldout windows %d | %.1fM train tokens" %
           (dev, vocab, X.shape[0], Xh.shape[0], X.numel()/1e6), flush=True)
