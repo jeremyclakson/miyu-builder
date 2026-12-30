@@ -501,6 +501,7 @@ Vim and Vigor
 Vite
 Viting
 Vivado
+Void safety
 Vue
 Vue International
 Vue.js
