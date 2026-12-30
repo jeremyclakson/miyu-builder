@@ -489,6 +489,7 @@ Unit testing
 Units of textile measurement
 Universally unique identifier
 University of California, Berkeley
+Upstart (software)
 Uptime
 User-Managed Access
 Uttar Pradesh Legislative Assembly
