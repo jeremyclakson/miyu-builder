@@ -95,6 +95,7 @@ Conda (package manager)
 Configuration file
 Cron
 Cron (disambiguation)
+Cross compiler
 Cross-entropy
 Cyclone Mocha
 D'Andre Swift
