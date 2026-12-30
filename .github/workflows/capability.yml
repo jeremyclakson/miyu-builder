@@ -31,8 +31,11 @@ jobs:
           rm -rf /tmp/ckpt_in /tmp/lang_in
           gh run download -R "$GITHUB_REPOSITORY" -n capability-ckpt -D /tmp/ckpt_in || true
           [ -f /tmp/ckpt_in/kern_lm_ckpt.pt ] && cp /tmp/ckpt_in/kern_lm_ckpt.pt blockmoe/ || true
-          gh release download openi-ckpt-20000 -R "$GITHUB_REPOSITORY" -p "*.pt" -D /tmp/lang_in || true
-          if [ -f /tmp/lang_in/kern_lm_step20000.pt ] && [ ! -f blockmoe/kern_lm_ckpt.pt ]; then
+          # Auto-published by OpenI Biren GPU (newest step wins)
+          gh release download brain-ckpt-latest -R "$GITHUB_REPOSITORY" -p "*.pt" -D /tmp/lang_in || true
+          if [ -f /tmp/lang_in/brain_ckpt.pt ]; then
+            python -c "import torch,os,shutil; a='blockmoe/kern_lm_ckpt.pt'; b='/tmp/lang_in/brain_ckpt.pt'; sa=int(torch.load(a,map_location='cpu',weights_only=False).get('step',0)) if os.path.exists(a) else -1; sb=int(torch.load(b,map_location='cpu',weights_only=False).get('step',0)); print('ckpt steps: actions',sa,'openi',sb); shutil.copyfile(b,a) if sb>sa else None"
+          elif [ -f /tmp/lang_in/kern_lm_step20000.pt ] && [ ! -f blockmoe/kern_lm_ckpt.pt ]; then
             cp /tmp/lang_in/kern_lm_step20000.pt blockmoe/kern_lm_ckpt.pt
           fi
 
