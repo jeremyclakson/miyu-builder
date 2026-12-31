@@ -65,18 +65,34 @@ def answered_ok(out, answers, word):
     return False
 
 
-def load_stream(path, tok, seq, eos, limit=None):
-    """Pack clean text into continuous fixed-length BPE token streams."""
-    raw = []
+def _enc_chunk(args):
+    tok_path, lines = args
+    from tokenizers import Tokenizer
+    t = Tokenizer.from_file(tok_path)
+    out = []
+    for l in lines:
+        try:
+            text = json.loads(l)["text"]
+        except Exception:
+            continue
+        out.extend(t.encode(text).ids)
+    return out
+
+
+def load_stream(path, tok, seq, eos, limit=None, tok_path=None):
+    """Pack clean text into continuous fixed-length BPE token streams (parallel)."""
+    import concurrent.futures
+    import multiprocessing as mp
     with open(path, encoding="utf-8") as f:
-        for i, line in enumerate(f):
-            if limit and i >= limit:
-                break
-            try:
-                text = json.loads(line)["text"]
-            except Exception:
-                continue
-            ids = tok.encode(text).ids
+        lines = f.readlines()
+    if limit:
+        lines = lines[:limit]
+    chunks = [lines[i:i + 2000] for i in range(0, len(lines), 2000)]
+    tp = tok_path or os.path.join(HERE, "kern_tok.json")
+    raw = []
+    ctx = mp.get_context("spawn")
+    with concurrent.futures.ProcessPoolExecutor(max_workers=12, mp_context=ctx) as ex:
+        for ids in ex.map(_enc_chunk, [(tp, c) for c in chunks]):
             if len(ids) > 40:
                 raw.extend(ids)
                 raw.append(eos)
@@ -104,6 +120,8 @@ def main():
     ap.add_argument("--resume", default=None)
     ap.add_argument("--device", default="cpu")
     ap.add_argument("--amp", action="store_true", help="bf16 autocast on GPU")
+    ap.add_argument("--anneal", action="store_true", help="cosine LR decay over max-seconds")
+    ap.add_argument("--rep-penalty", type=float, default=1.0, help="repetition penalty in gen()")
     a = ap.parse_args()
 
     if a.device.startswith("privateuseone") or a.device == "br":
@@ -143,8 +161,8 @@ def main():
              open(tail, "w", encoding="utf-8") as fho:
             for i, line in enumerate(fin):
                 (ftr if i < ndocs - nh else fho).write(line)
-        X, Y = load_stream(train_part, tok, a.seq, eos)
-        Xh, Yh = load_stream(tail, tok, a.seq, eos)
+        X, Y = load_stream(train_part, tok, a.seq, eos, tok_path=a.tok)
+        Xh, Yh = load_stream(tail, tok, a.seq, eos, tok_path=a.tok)
         torch.save({"key": key, "X": X, "Y": Y, "Xh": Xh, "Yh": Yh}, cache)
         print("TOKEN CACHE SAVED", flush=True)
 
@@ -187,7 +205,14 @@ def main():
         with torch.no_grad():
             for _ in range(n):
                 x = torch.tensor([ids[-a.seq:]], device=dev)
-                nxt = int(m(x)[0, -1].argmax())
+                logits = m(x)[0, -1]
+                if a.rep_penalty > 1.0:
+                    seen = sorted(set(ids[-64:]))
+                    if seen:
+                        idx = torch.tensor(seen, device=dev)
+                        logits = logits.clone()
+                        logits[idx] = logits[idx] / a.rep_penalty
+                nxt = int(logits.argmax())
                 if nxt in (eos, pad) or len(ids) >= a.seq:
                     break
                 ids.append(nxt)
@@ -218,7 +243,11 @@ def main():
     next_save = a.save_every_seconds
     for s in range(start, start + a.steps):
         for g in opt.param_groups:
-            g["lr"] = lr_at(s)
+            if a.anneal and a.max_seconds > 0:
+                frac = min(1.0, (time.time() - t0) / a.max_seconds)
+                g["lr"] = a.lr * (0.05 + 0.95 * 0.5 * (1 + math.cos(math.pi * frac)))
+            else:
+                g["lr"] = lr_at(s)
         idx = torch.randint(0, X.shape[0], (min(a.batch, X.shape[0]),))
         x, y = X[idx].to(dev), Y[idx].to(dev)
         ctx = torch.autocast("cuda", dtype=torch.bfloat16) if (a.amp and dev.type == "cuda") else __import__("contextlib").nullcontext()
