@@ -18,6 +18,7 @@ Angular diameter
 Angular frequency
 Angular momentum
 Angular velocity
+AngularJS
 Apache Hadoop
 Api Ratuniyarawa
 Apis
