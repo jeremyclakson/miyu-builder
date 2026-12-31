@@ -334,6 +334,7 @@ Outline of MySQL
 PANDAS
 PHP
 PHP (disambiguation)
+PL/SQL
 Page fault
 Pandas (disambiguation)
 Pandas (software)
