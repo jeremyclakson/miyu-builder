@@ -390,6 +390,7 @@ Redis (disambiguation)
 Regular expression
 Rest
 Reticulated python
+Roz Cron
 Rubber duck debugging
 Ruby
 Ruby (programming language)
