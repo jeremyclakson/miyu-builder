@@ -98,6 +98,7 @@ def main():
     ap.add_argument("--max-seconds", type=float, default=12000)
     ap.add_argument("--save-every", type=float, default=600)
     ap.add_argument("--ckpt", default="/tmp/output/dense_ckpt.pt")
+    ap.add_argument("--resume", default="")
     ap.add_argument("--device", default="privateuseone")
     a = ap.parse_args()
     if a.device != "cpu":
@@ -135,6 +136,12 @@ def main():
         m.train(); return tot / max(1, cnt)
 
     m = DenseLM(vocab, a.d, a.layers, a.heads, a.ff, a.seq).to(dev)
+    start_step = 0
+    if a.resume and os.path.exists(a.resume):
+        ck0 = torch.load(a.resume, map_location="cpu", weights_only=False)
+        m.load_state_dict(ck0["model"])
+        start_step = int(ck0.get("step", 0))
+        print("RESUMED dense step", start_step, flush=True)
     npar = sum(p.numel() for p in m.parameters())
     print("dense params %.1fM" % (npar / 1e6), flush=True)
     opt = torch.optim.AdamW(m.parameters(), lr=a.lr, weight_decay=0.1)
@@ -179,7 +186,10 @@ def main():
             ok += int(min(range(4), key=lambda k: nlls[k]) == 0)
         return ok
 
-    t0 = time.time(); seen = 0; nxt_save = a.save_every; step = 0
+    cfg = {"d": a.d, "layers": a.layers, "heads": a.heads, "ff": a.ff,
+           "seq": a.seq, "vocab": vocab, "batch": a.batch, "lr": a.lr,
+           "rail": a.rail, "tok": a.tok}
+    t0 = time.time(); seen = 0; nxt_save = a.save_every; step = start_step
     while time.time() - t0 < a.max_seconds:
         frac = min(1.0, (time.time() - t0) / a.max_seconds)
         for g in opt.param_groups:
@@ -196,16 +206,19 @@ def main():
                   (step, float(loss), heldout(), seen / max(1, dt), dt), flush=True)
         if step % 2000 == 0:
             f = fact()
-            print("FACT %d/18" % f, flush=True)
+            print("FACT %d/%d" % (f, len(FACTS)), flush=True)
         if step % 5000 == 0:
-            for q in ["The capital of Australia is", "Water boils at"]:
-                print("  Q:", q, "\n   A:", gen("Question: " + q + "\nAnswer:", n=30), flush=True)
+            for q in ["The capital of Australia is", "Water boils at",
+                      "Python is a programming language that",
+                      "Question: What is the capital of Australia?\nAnswer:"]:
+                print("  PROMPT:", repr(q), "\n   SAMPLE:", gen(q, n=40), flush=True)
         if time.time() - t0 >= nxt_save:
             torch.save({"model": {k: v.cpu() for k, v in m.state_dict().items()},
-                        "step": step, "heldout": None}, a.ckpt)
+                        "step": step, "heldout": None, "cfg": cfg}, a.ckpt)
             print("SAVED step", step, flush=True)
             nxt_save += a.save_every
-    torch.save({"model": {k: v.cpu() for k, v in m.state_dict().items()}, "step": step}, a.ckpt)
+    torch.save({"model": {k: v.cpu() for k, v in m.state_dict().items()},
+                "step": step, "cfg": cfg}, a.ckpt)
     print("DENSE DONE step", step, flush=True)
 
 
