@@ -74,6 +74,7 @@ CUDA
 CURL
 Caffè mocha
 Calinski–Harabasz index
+Card sorting
 Cesar Conda
 Charlie Batch
 Chhattisgarh Legislative Assembly
