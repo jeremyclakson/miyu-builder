@@ -1,0 +1,72 @@
+# Kern 预训练主链（GitHub Actions，连续 24h 自链）
+
+## 目标与边界
+
+- 用自有的 `kern-data-latest` 数据（1.97B tokens，见 `DATA_FACTORY.md`）从零/自有基线继续训练自有语言模型。
+- 完全自有：自有 8192 BPE tokenizer（`kern_tok.json`）、自有 Transformer 权重、自有 LM head；**不下载/不使用任何开源基座权重，不调用 API，不做蒸馏**。
+- 训练在 GitHub Actions 上执行，不在本机训练；本机只做代码检查和小型离线单测。
+- 只报实测数字：每个 6h 块的 token/s、heldout CE、吞吐、保存的 step 都以日志和 Release 状态文件为准。
+
+## 入口
+
+- `blockmoe/kern_pretrain.py`：训练器（流式读取 Release 分片 → 在线分词 → 训练 → 断点/状态上传）
+- `.github/workflows/pretrain.yml`：6h Actions job，结束自动 dispatch 下一块；`PRETRAIN_CHAIN=off` 可停止自链
+- 状态：Release `kern-pretrain-latest` 的 `pretrain-status.json`
+- 权重：Release `kern-pretrain-latest` 的 `kern_pretrain_stepNNNNNNNN.pt`（只保留最新一份）
+- 种子：首次运行从 `kern-dense-latest` 的 `dense_ckpt.pt`（自有 13.9M 基线，old step 30660）加载模型权重；之后只加载自己的最新 checkpoint（含 optimizer、step、per-source cursor）
+
+## 模型
+
+与既有 dense 基线同结构、同权重名，便于复用自有种子：
+
+- Dense causal decoder Transformer：`d=384, layers=6, heads=6, ff=1536, seq=192, vocab=8192`
+- 参数量：**13.867M**；tied embedding/head；learned positional embedding
+- loss：全 token next-token cross entropy（无 prompt mask）
+- 优化器：AdamW（lr=3e-4，warmup 300 steps，cosine 按 2B token 预算衰减，wd=0.1，grad clip 1.0）
+
+## 数据与隔离
+
+- 直接在线读取 `kern-data-latest` 的 `.jsonl.gz` 文本分片（不落地本机；Actions 按需下载）
+- 混合比例（按窗口采样）：fineweb_edu 25%、openwebtext 12%、wikipedia 15%、finemath 8%、code 15%、books 8%、pubmed 14%、qa 3%
+- 物理隔离 holdout：每个多分片来源的**最后一个分片**不参与训练，只做 heldout eval：
+  - `fineweb_edu-00026 / openwebtext-00012 / wikipedia-00016 / finemath-00009 / code-00016 / books-00008 / pubmed-00016`
+  - 共 224 个固定窗口（每源 32 个窗口 × 193 tokens）
+- 每个来源有独立文档游标（shard index + line count）随 checkpoint 保存；断点续训不会从头重复已读文档
+- 每个来源本地 shuffle 窗口缓冲（128 窗口）后再按比例混合
+
+## 断点与自链
+
+- 每 1800s 及结束时保存：模型权重 + AdamW 状态 + step + tokens_seen + 各源 cursor + 每源 token 计数 + seed provenance
+- checkpoint 先以带 step 的新文件名上传成功，再删除旧文件（防止上传中断丢最新权重）
+- 每个 job `max_seconds=19800`（5.5h），workflow job timeout 6h；正常结束后若未达 token 目标、未失败 3 次、未出现 STOP，则自动 dispatch 下一块
+- 停止方式：把仓库变量 `PRETRAIN_CHAIN` 设为 `off`，或提交 `blockmoe/PRETRAIN_STOP` / `blockmoe/STOP`
+
+## 实测 smoke（2027-01-02 04:08–04:10 UTC，run 53246213250）
+
+- seed 加载成功：`loaded seed weights: old_step=30660 (fresh optimizer/data cursor)`
+- 初始 heldout CE **5.3356**（ppl 207.6），各源：books 6.164 / code 4.797 / finemath 5.434 / fineweb_edu 5.230 / openwebtext 5.453 / pubmed 5.020 / wikipedia 5.250
+- 2 步训练：tokens_seen=6144，最后 loss=4.9579；heldout CE 5.3356 → 5.3117
+- 端到端 smoke 51.2s（含 seed 69MB + 数据分片/7 个 holdout 分片下载、初始+final eval、fact/生成样本、167MB checkpoint 与 status 上传）；2 步训练自身远快于此
+- checkpoint 上传成功：`kern_pretrain_step00000002.pt` 167,377,787 bytes；status 上传成功
+
+## 运行现状（2027-01-02 08:17 UTC 实测）
+
+- 当前 run：`53248578234`，2027-01-02 04:31:42Z 启动，in_progress；`max_seconds=19800`（约 10:02Z 结束当前 6h 块），成功且未 exhausted 会自动 dispatch 下一块（`PRETRAIN_CHAIN=on`）
+- 断点：`kern-pretrain-latest` / `kern_pretrain_step00007300.pt`（167,377,915 bytes，08:02:50Z 上传；每 1800s 保存并替换旧文件，只保留最新）
+- status（08:17:01Z，`pretrain-status.json`）：
+  - step **7800**，tokens_seen **23,961,600**（本轮 23,955,456；从 seed baseline 30660 起算的新数据 token 账本）
+  - 本轮端到端吞吐 **1777.3 tok/s**（13,478.3s；含 eval/保存/上传开销）
+  - loss 3.3737，lr 2.999e-4
+  - 固定 holdout CE **4.0870** / ppl **59.562**（seed 初始 5.3356 / 207.6，smoke 2 步后 5.3117 / 202.7）
+  - 分源 holdout CE：fineweb_edu 4.4019 / openwebtext 4.5031 / wikipedia 4.5357 / finemath 4.8224 / code 2.2531 / books 4.4371 / pubmed 3.6558
+  - FACT 2/12（未调参候选 NLL 指标，仅作跟踪，不代表能力）
+  - 分源已训 tokens：books 1,929,600 / code 3,584,832 / finemath 1,926,528 / fineweb_edu 5,970,624 / openwebtext 2,872,512 / pubmed 3,319,488 / qa 726,720 / wikipedia 3,631,296
+  - cursors 已顺序推进到各源 shard 2 附近（fineweb_edu [2,3416]、wikipedia [2,371]、pubmed [2,5746] 等；books 因长书整本分词在 [2,13]）
+- 24h 粗算（按当前 1777 tok/s，实际随队列/开销浮动）：约 153M tokens/天；每 5.5h 块约 35M tokens。1.97B 全量约需 12–13 天连续跑完。
+- 已修复的关键 bug（写在此防止重犯）：
+  1. `SourceStream._fill_pool` 曾关闭 gzip 句柄导致每次 refill 从 shard 第 0 行重读（数据重复/游标错乱）；已保留句柄跨 refill，单元测试验证顺序推进与 resume_line。
+  2. heldout eval target dtype int32 报错；已转 long。
+  3. `last_eval` 变量名被步数标记覆盖导致初始 eval 崩溃；已拆成 `last_eval_state` / `last_eval_step`。
+  4. 自链失败计数会把历史失败算进来；workflow 已改为：当前成功（result 文件存在）直接续链，只有当前失败且前 2 个 completed run 也失败才停。旧调试失败 run 已通过 API 删除，避免污染连续计数。
+- 运维：设置仓库变量 `PRETRAIN_CHAIN=off` 可停止后续链；提交 `blockmoe/PRETRAIN_STOP` 或 `blockmoe/STOP` 也会停链。监控读 Release `kern-pretrain-latest` 的 `pretrain-status.json`（本地临时脚本 `C:\Users\ASUS\AppData\Local\Temp\opencode\check_status_latest.py`）。
+- 现状边界：这是 13.9M 小模型从自有 30,660 步基线继续在新 1.97B 语料上训练；目前只证明了 loss/holdout CE 下降，生成样本仍不连贯，不能宣称通用能力已达成。

@@ -81,13 +81,18 @@ jobs:
               echo "token target reached / sources exhausted; stopping chain"
               exit 0
             fi
-          fi
-          FAILS=$(gh run list -R "$GITHUB_REPOSITORY" -w pretrain.yml -L 6 \
-                  --json status,conclusion \
-                  -q '([.[] | select(.status=="completed")][0:3] | map(.conclusion)) as $c | if ($c|length)==3 and $c[0]=="failure" and $c[1]=="failure" and $c[2]=="failure" then 3 else 0 end' || echo 0)
-          if [ "${FAILS:-0}" -ge 1 ]; then
-            echo "3 consecutive failed runs; stopping chain to avoid a loop"
-            exit 0
+          else
+            # Current training step did not complete successfully.  Stop only
+            # when the two preceding completed runs were also failures, i.e.
+            # three failures in a row including this one.  A successful current
+            # run always resets the failure streak.
+            FAILS=$(gh run list -R "$GITHUB_REPOSITORY" -w pretrain.yml -L 6 \
+                    --json status,conclusion \
+                    -q '([.[] | select(.status=="completed")][0:2] | map(.conclusion)) as $c | if ($c|length)==2 and $c[0]=="failure" and $c[1]=="failure" then 1 else 0 end' || echo 0)
+            if [ "${FAILS:-0}" -ge 1 ]; then
+              echo "3 consecutive failed runs; stopping chain to avoid a loop"
+              exit 0
+            fi
           fi
           gh workflow run pretrain.yml -R "$GITHUB_REPOSITORY" \
             -f max_seconds=19800 -f max_steps=0
