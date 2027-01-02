@@ -56,4 +56,22 @@ watchdog 每小时检查每个源是否 active/queued、是否 exhausted、是�
 
 ## 5. 实测记录（只写真实数字）
 
-待首次 Actions smoke/全量后补充：各源 tok/s、drop 原因分布、Release 分片大小、24h 累计 token。
+首次 Actions smoke（每源 `run_tokens=1.5M`、`shard_tokens=0.8M`，https://github.com/jeremyclakson/miyu-builder/actions run 5323887xxxx，2027-01-02 02:57 UTC）：
+
+| source | tokens | docs | rows | drop_filter | drop_dup | elapsed_s | tok/s (端到端含上传) | 分片实测 tok/s |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| fineweb_edu | 1,501,244 | 1,120 | 1,121 | 1 | 0 | 15.7 | 95,845 | 133k–857k |
+| openwebtext | 1,502,109 | 1,056 | 1,062 | 5 | 1 | 11.9 | 125,702 | 274k–522k |
+| wikipedia | 1,509,214 | 165 | 167 | 2 | 0 | 13.9 | 108,961 | 261k–536k |
+| finemath | 1,502,371 | 817 | 866 | 47 | 2 | 11.3 | 132,645 | 378k–784k |
+| code | 1,501,424 | 350 | 356 | 2 | 4 | 11.2 | 134,034 | 363k–1.22M |
+| books | 1,529,304 | 11 | 11 | 0 | 0 | 16.0 | 95,861 | 102k–270k |
+| pubmed | 1,500,312 | 4,542 | 8,441 | 3,899 | 0 | 11.3 | 132,943 | 388k–566k |
+| qa (旧去重 bug) | 1,500,048 | 8,646 | 30,716 | 0 | 22,070 | 11.4 | 131,053 | 369k–707k |
+
+- 结论：**数据生产不是瓶颈**。Actions runner 上每源端到端约 10 万 tok/s（速度受 GitHub Release 上传与启动开销影响，单分片处理 26万–122万 tok/s）。
+- QA smoke 发现首段 300 字符去重会把同 context 不同问题误删（drop_dup=22,070），已改为 QA 用全文 hash 去重；`qa` state 已重置重跑。
+- 8 源 smoke 后累计已入库 10.5M tokens / 15,651 docs / 11.6 MB（14 个 shard，Release `kern-data-latest`，2027-01-02 03:00 UTC 报告）。
+- 生产目标（每源累计 token 上限，达到即 `exhausted` 停链）：fineweb_edu 500M、openwebtext 250M、wikipedia 300M、finemath 150M、code 300M、books 150M、pubmed 300M、qa 全量（约 20M）→ 合计约 **1.97B tokens**；按约 1.3 bytes/token 预计 Release 约 2.5 GB。
+- 生产默认：`run_tokens=60M/job`、`shard_tokens=25M`、`max_seconds=18000`；每源一个并发锁，完成后链下一 job；全部达成目标后自动停止并由 watchdog 保持停止。
+- 训练端下一步：直接按源下载 shard → 流式 tokenize → 训练/多路复用资产；本流水线只负责真实材料供给与账本。
