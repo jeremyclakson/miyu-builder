@@ -37,30 +37,37 @@ SOURCES = {
         "kind": "hf_parquet", "repo": "HuggingFaceFW/fineweb-edu",
         "subdir": "sample/10BT", "filter": "strict",
         "id_cols": ["url"], "text_cols": ["text"],
+        "target_tokens": 500_000_000,
     },
     "openwebtext": {
         "kind": "hf_parquet", "repo": "Skylion007/openwebtext",
         "subdir": "plain_text", "filter": "strict",
         "id_cols": ["url"], "text_cols": ["text"],
+        "target_tokens": 250_000_000,
     },
     "wikipedia": {
         "kind": "hf_parquet", "repo": "wikimedia/wikipedia",
         "subdir": "20231101.en", "filter": "strict",
         "id_cols": ["title", "url"], "text_cols": ["text"],
+        "target_tokens": 300_000_000,
     },
     "finemath": {
         "kind": "hf_parquet", "repo": "HuggingFaceTB/finemath",
         "subdir": "finemath-4plus", "filter": "math",
         "id_cols": ["url", "id"], "text_cols": ["text"],
+        "target_tokens": 150_000_000,
     },
     "code": {
         "kind": "hf_json_gz", "repo": "codeparrot/codeparrot-clean",
         "subdir": "", "filter": "code",
         "text_cols": ["code", "content", "text"],
+        "target_tokens": 300_000_000,
     },
-    "books": {"kind": "gutenberg", "filter": "strict"},
-    "pubmed": {"kind": "pubmed", "filter": "pubmed"},
-    "qa": {"kind": "qa", "filter": "qa"},
+    "books": {"kind": "gutenberg", "filter": "strict",
+              "target_tokens": 150_000_000},
+    "pubmed": {"kind": "pubmed", "filter": "pubmed",
+               "target_tokens": 300_000_000},
+    "qa": {"kind": "qa", "filter": "qa", "target_tokens": 0},
 }
 
 
@@ -325,6 +332,8 @@ class Ctx:
         self.state.setdefault("cumulative", {})
         for k in self.stats:
             self.state["cumulative"].setdefault(k, 0)
+        self.target = args.target_tokens or cfg.get("target_tokens") or 0
+        self.cum_before = self.state.get("cumulative", {}).get("tokens", 0)
         self._open_shard()
 
     def _open_shard(self):
@@ -377,7 +386,8 @@ class Ctx:
         if not ok:
             self.stats["drop_filter"] += 1
             return True
-        h = hashlib.md5(text[:300].encode("utf-8", "replace")).digest()
+        dedupe_text = text if fn == "qa" else text[:300]
+        h = hashlib.md5(dedupe_text.encode("utf-8", "replace")).digest()
         if h in self.shard_seen:
             self.stats["drop_dup"] += 1
             return True
@@ -398,11 +408,17 @@ class Ctx:
         self.stats["tokens"] += ntok
         self.stats["chars"] += len(text)
         self.stats["docs"] += 1
+        if self.target and self.cum_before + self.stats["tokens"] >= self.target:
+            self.state["exhausted"] = True
+            self.state["stop_reason"] = "target"
+            self.stop_now = True
         if self.shard_tokens >= self.args.shard_tokens:
             self.flush_shard()
             self._open_shard()
             if not self.check_stop():
                 return False
+        if self.stop_now:
+            return False
         if time.time() >= self.deadline:
             self.stop_now = True
             return False
@@ -592,6 +608,7 @@ def run_hf_parquet(ctx, cfg, state):
             ctx.store.put_json(STATE_TMPL % ctx.source, state)
     if fi >= len(files) and not ctx.stop_now:
         state["exhausted"] = True
+        state["stop_reason"] = "source_end"
         log("source %s exhausted" % ctx.source)
 
 
@@ -645,6 +662,7 @@ def run_hf_json_gz(ctx, cfg, state):
             ctx.store.put_json(STATE_TMPL % ctx.source, state)
     if fi >= len(files) and not ctx.stop_now:
         state["exhausted"] = True
+        state["stop_reason"] = "source_end"
         log("source %s exhausted" % ctx.source)
 
 
@@ -699,6 +717,7 @@ def run_gutenberg(ctx, cfg, state):
         time.sleep(0.02)
     if idx >= len(rows) and not ctx.stop_now:
         state["exhausted"] = True
+        state["stop_reason"] = "source_end"
         log("source books exhausted")
 
 
@@ -766,6 +785,7 @@ def run_pubmed(ctx, cfg, state):
             ctx.store.put_json(STATE_TMPL % ctx.source, state)
     if fi >= len(names) and not ctx.stop_now:
         state["exhausted"] = True
+        state["stop_reason"] = "source_end"
         log("source pubmed exhausted")
 
 
@@ -870,6 +890,7 @@ def run_qa(ctx, cfg, state):
             ctx.store.put_json(STATE_TMPL % ctx.source, state)
     if ti >= len(tasks) and not ctx.stop_now:
         state["exhausted"] = True
+        state["stop_reason"] = "source_end"
         log("source qa exhausted")
 
 
@@ -888,6 +909,8 @@ def main():
     ap.add_argument("--max-seconds", type=int, default=18000)
     ap.add_argument("--run-tokens", type=int, default=60_000_000,
                     help="max new tokens (incl EOS) this job; 0 = unlimited")
+    ap.add_argument("--target-tokens", type=int, default=0,
+                    help="per-source total token target (0 = use source default)")
     ap.add_argument("--shard-tokens", type=int, default=25_000_000)
     ap.add_argument("--max-docs", type=int, default=0, help="debug only: stop after N rows read")
     ap.add_argument("--workdir", default="/tmp/kern_data")
@@ -920,12 +943,22 @@ def main():
     if state is None or args.reset_state:
         state = {"source": src, "filter": cfg["filter"], "next_seq": 0, "shards": [],
                  "cumulative": {}, "cursor": {}, "updated_utc": None}
+    target = args.target_tokens or cfg.get("target_tokens") or 0
     if state.get("exhausted") and not args.reset_state:
-        log("source %s is already marked exhausted; nothing to do" % src)
-        res = {"source": src, "exhausted": True, "tokens": 0, "shards": 0,
-               "elapsed_s": 0, "message": "already exhausted"}
-        json.dump(res, open(args.result_file, "w"))
-        return
+        reason = state.get("stop_reason", "source_end")
+        cur_tokens = state.get("cumulative", {}).get("tokens", 0)
+        if reason == "target" and target and cur_tokens < target:
+            log("source %s was target-exhausted at %d tokens; new target %d -> resuming" % (
+                src, cur_tokens, target))
+            state["exhausted"] = False
+            state.pop("stop_reason", None)
+        else:
+            log("source %s is already marked exhausted (%s); nothing to do" % (src, reason))
+            res = {"source": src, "exhausted": True, "tokens": 0, "shards": 0,
+                   "elapsed_s": 0, "message": "already exhausted"}
+            json.dump(res, open(args.result_file, "w"))
+            return
+    state["target_tokens"] = target
 
     tok = Tokenizer.from_file(args.tok)
     log("source=%s kind=%s filter=%s cursor=%s next_seq=%s" % (
@@ -949,6 +982,9 @@ def main():
         "drop_filter": ctx.stats["drop_filter"], "drop_dup": ctx.stats["drop_dup"],
         "shards": int(state.get("next_seq", 0)) - shards_start,
         "next_seq": state.get("next_seq", 0),
+        "target_tokens": target,
+        "cumulative_tokens": state.get("cumulative", {}).get("tokens", 0),
+        "stop_reason": state.get("stop_reason"),
         "elapsed_s": round(time.time() - ctx.t0, 1),
         "tok_per_s": round(ctx.stats["tokens"] / max(1e-6, time.time() - ctx.t0), 1),
         "cursor": state.get("cursor"),
