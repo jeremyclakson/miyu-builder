@@ -40,6 +40,7 @@
 - checkpoint 先以带 step 的新文件名上传成功，再删除旧文件（防止上传中断丢最新权重）
 - 每个 job `max_seconds=19800`（5.5h），workflow job timeout 6h；正常结束后若未达 token 目标、未失败 3 次、未出现 STOP，则自动 dispatch 下一块
 - 停止方式：把仓库变量 `PRETRAIN_CHAIN` 设为 `off`，或提交 `blockmoe/PRETRAIN_STOP` / `blockmoe/STOP`
+- 兜底看门狗：`.github/workflows/pretrain_watchdog.yml` 每 30 分钟 cron 检查一次；若 `pretrain.yml` 没有 in_progress/queued/waiting/pending 的运行且未停链、最近 3 个 completed run 不是全失败，就自动 dispatch 下一块。这样即使某次 job 被 runner 直接掐掉、自链步骤没机会执行，最多 30 分钟内也会被拉起来。已用 workflow_dispatch 实测：active=1 时正确跳过，不重复启动。注意本机 OpenCode 的定时检查在关机后不会运行，但 GitHub 上的这个 watchdog 不依赖本机。
 
 ## 实测 smoke（2027-01-02 04:08–04:10 UTC，run 53246213250）
 
