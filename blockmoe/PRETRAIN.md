@@ -49,6 +49,17 @@
 - 端到端 smoke 51.2s（含 seed 69MB + 数据分片/7 个 holdout 分片下载、初始+final eval、fact/生成样本、167MB checkpoint 与 status 上传）；2 步训练自身远快于此
 - checkpoint 上传成功：`kern_pretrain_step00000002.pt` 167,377,787 bytes；status 上传成功
 
+## 线程/利用率微基准（2027-01-02 08:31–09:01 UTC，Actions 独立 runner，合成 batch 16×192）
+
+- 同一个 GitHub Actions repo 的 `ubuntu-latest` 硬件不固定；4 次采样 CPU 不同，纯 step 速度差异很大：
+  - Intel Xeon 6975P-C：1 线程 1676 / 2 线程 3105 / 3 线程 2563 / 4 线程 **3238 tok/s**（中位）
+  - AMD EPYC 9V74：1 线程 975 / 2 线程 **1858** / 3 线程 1799 / 4 线程 1601 tok/s
+  - AMD EPYC 9V45：1 线程 896 / 2 线程 **1692** / 3 线程 1645 / 4 线程 1481 tok/s
+  - AMD EPYC 7763：1 线程 852 / 2 线程 **1614** / 3 线程 1436 / 4 线程 1308 tok/s
+- 结论：AMD EPYC runner 上 4 vCPU 是 2 物理核 + SMT，4 线程比 2 线程慢 12–19%；Intel 上 2 线程只慢约 4%、4 线程最快。已给 `kern_pretrain.py` 加 `--threads`（默认 0 自动：CPU 名含 AMD 且 >=2 核用 2 线程，否则用 `cpu_count()`），并在启动日志/status/result 记录 `cpu`、`threads` 和 `timing_s`（data/train/eval/save/status 分项）。
+- 其他实测（AMD 环境）：`torch.autocast(bfloat16)` 约 55 tok/s（EPYC 无 AVX512-BF16/AMX，软件仿真，禁用）；fused AdamW、batch 8/16/32/64 无明显提升；`torch.compile` 纯 step 约 +3.5%，但首次编译耗时数分钟且改动风险大，暂不采用；224 个 holdout 窗口 forward-only eval 约 10s（折合每 200 步约 3% 开销）。
+- 尚未确认的部分：当前 5.5h 块的实际 data/tokenization、checkpoint 上传/状态上传占比，需等新版 `timing_s` 在下一块实测；纯 step 之外的调度/存储开销不算“已到极致”。
+
 ## 运行现状（2027-01-02 08:17 UTC 实测）
 
 - 当前 run：`53248578234`，2027-01-02 04:31:42Z 启动，in_progress；`max_seconds=19800`（约 10:02Z 结束当前 6h 块），成功且未 exhausted 会自动 dispatch 下一块（`PRETRAIN_CHAIN=on`）
