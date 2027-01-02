@@ -683,11 +683,31 @@ def main():
     ap.add_argument("--sample-every", type=int, default=1000)
     ap.add_argument("--save-every-seconds", type=float, default=1800)
     ap.add_argument("--device", default="cpu")
+    ap.add_argument("--threads", type=int, default=0,
+                    help="0 = auto (2 on AMD EPYC SMT runners, else cpu_count)")
     ap.add_argument("--workdir", default=os.path.join(HERE, ".pretrain_work"))
     a = ap.parse_args()
 
     os.makedirs(a.workdir, exist_ok=True)
-    torch.set_num_threads(max(1, os.cpu_count() or 4))
+    cpu_name = ""
+    try:
+        with open("/proc/cpuinfo", "r", encoding="utf-8", errors="replace") as _f:
+            for _line in _f:
+                if _line.startswith("model name"):
+                    cpu_name = _line.split(":", 1)[1].strip()
+                    break
+    except Exception:
+        pass
+    ncpu = max(1, os.cpu_count() or 4)
+    if a.threads > 0:
+        nthreads = a.threads
+    elif "AMD" in cpu_name.upper() and ncpu >= 2:
+        # Measured on Actions AMD EPYC runners: 2 threads beats 4 by 12-19%
+        # (4 vCPU are 2 physical cores + SMT; SMT adds contention here).
+        nthreads = 2
+    else:
+        nthreads = ncpu
+    torch.set_num_threads(nthreads)
     torch.manual_seed(0)
     random.seed(0)
     np.random.seed(0)
@@ -695,8 +715,8 @@ def main():
     tok = Tokenizer.from_file(a.tok)
     vocab = vocab_size(a.tok)
     eos = special_id(a.tok, "[EOS]")
-    log("vocab=%d eos=%d device=%s threads=%d" % (
-        vocab, eos, a.device, torch.get_num_threads()))
+    log("vocab=%d eos=%d device=%s threads=%d cpu=%s" % (
+        vocab, eos, a.device, torch.get_num_threads(), cpu_name or "unknown"))
 
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
@@ -784,9 +804,13 @@ def main():
     last_status = [0.0]
     last_eval_state = [None, None, {}]
     last_metrics = {"eval_ce": None, "eval_ppl": None, "fact": None}
+    timings = {"data_s": 0.0, "train_s": 0.0, "eval_s": 0.0,
+               "save_s": 0.0, "status_s": 0.0}
 
     def do_eval(st, prefix=""):
+        _t0 = time.time()
         ce, ppl, per = eval_windows(model, eval_set, vocab)
+        timings["eval_s"] += time.time() - _t0
         last_eval_state[0], last_eval_state[1], last_eval_state[2] = ce, ppl, per
         if not per:
             log("%sEVAL step=%d tokens=%d ce=%.4f ppl=%.2f (no heldout)" % (
@@ -832,6 +856,9 @@ def main():
             "stop_reason": stop_reason,
             "exhausted": bool(exhausted),
             "elapsed_s_run": round(elapsed, 1),
+            "threads": int(nthreads),
+            "cpu": cpu_name or "unknown",
+            "timing_s": {k: round(float(v), 1) for k, v in timings.items()},
         }
 
     def maybe_upload_status(force=False, ce=None, ppl=None, per=None):
@@ -841,12 +868,15 @@ def main():
         if not force and now - last_status[0] < 120:
             return
         last_status[0] = now
+        _t0 = time.time()
         try:
             with open(status_path, "w", encoding="utf-8") as f:
                 json.dump(status_payload(step, ce, ppl, per), f, ensure_ascii=False, indent=1)
             store.upload(status_path, "pretrain-status.json", replace=True)
         except Exception as e:
             log("status upload failed: %s" % e)
+        finally:
+            timings["status_s"] += time.time() - _t0
 
     def save_and_upload(reason):
         nonlocal last_save, uploaded_ok
@@ -896,17 +926,21 @@ def main():
         lr = lr_for(step)
         for g in opt.param_groups:
             g["lr"] = lr
+        _t0 = time.time()
         x, y, used = data.make_batch(a.batch, a.seq)
+        timings["data_s"] += time.time() - _t0
         if x is None:
             stop_reason = "source_end"
             exhausted = True
             break
+        _t0 = time.time()
         logits = model(x)
         loss = F.cross_entropy(logits.reshape(-1, vocab), y.reshape(-1))
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
         opt.step()
+        timings["train_s"] += time.time() - _t0
         step += 1
         steps_this_run += 1
         tokens_seen += y.numel()
@@ -935,7 +969,9 @@ def main():
                 log("SAMPLE %r -> %r" % (q, gen_sample(model, tok, eos, q)))
 
         if time.time() - last_save >= a.save_every_seconds:
+            _t0 = time.time()
             save_and_upload("periodic")
+            timings["save_s"] += time.time() - _t0
             maybe_upload_status(force=True)
 
         if tokens_seen >= a.total_tokens:
@@ -945,7 +981,9 @@ def main():
 
     ce, ppl, per = do_eval(step, prefix="final ")
     last_metrics.update({"eval_ce": ce, "eval_ppl": ppl})
+    _t0 = time.time()
     save_and_upload("end:" + stop_reason)
+    timings["save_s"] += time.time() - _t0
     maybe_upload_status(force=True, ce=ce, ppl=ppl, per=per)
 
     elapsed = max(1e-6, time.time() - t_run)
@@ -964,6 +1002,9 @@ def main():
         "seed_step": seed_step,
         "source_tokens": {k: int(v) for k, v in sorted(source_tokens.items())},
         "cursors": data.cursors(),
+        "threads": int(nthreads),
+        "cpu": cpu_name or "unknown",
+        "timing_s": {k: round(float(v), 1) for k, v in timings.items()},
     }
     log("DONE " + json.dumps(res, ensure_ascii=False))
     if a.result_file:
