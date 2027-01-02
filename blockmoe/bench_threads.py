@@ -46,6 +46,10 @@ def env_info():
 def trial(threads, steps=5, warmup=2):
     torch.set_num_threads(threads)
     model = DenseLM(VOCAB, *CFG)
+    # Tied emb/head default init gives logits ~N(0, 384) and very large
+    # subnormal-producing softmax differences; scale to trained-like logits.
+    with torch.no_grad():
+        model.emb.weight.mul_(0.02)
     model.train()
     opt = torch.optim.AdamW(model.parameters(), lr=3e-4, weight_decay=0.1)
     g = torch.Generator().manual_seed(1234)
