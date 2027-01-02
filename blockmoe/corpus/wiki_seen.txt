@@ -92,6 +92,7 @@ Compiler
 Compiler-compiler
 Concurrency
 Concurrency (road)
+Concurrency pattern
 Concurrent computing
 Conda
 Conda (package manager)
