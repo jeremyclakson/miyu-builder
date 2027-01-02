@@ -425,12 +425,8 @@ class SourceStream:
         while len(self.pool) < self.pool_target and not self.exhausted:
             if not self._read_docs(8):
                 break
-        if self.fh is not None:
-            try:
-                self.fh.close()
-            except Exception:
-                pass
-            self.fh = None
+        # keep self.fh open across refills: closing it and reopening would
+        # restart the shard from line 0 and silently repeat documents
         if self.pool:
             self.rng.shuffle(self.pool)
 
