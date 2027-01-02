@@ -82,10 +82,11 @@ jobs:
               exit 0
             fi
           fi
-          FAILS=$(gh run list -R "$GITHUB_REPOSITORY" -w pretrain.yml -L 5 --json conclusion \
-                  -q '[.[] | select(.conclusion=="failure")] | length' || echo 0)
-          if [ "${FAILS:-0}" -ge 3 ]; then
-            echo "3 failed runs in recent history; stopping chain to avoid a loop"
+          FAILS=$(gh run list -R "$GITHUB_REPOSITORY" -w pretrain.yml -L 6 \
+                  --json status,conclusion \
+                  -q '([.[] | select(.status=="completed")][0:3] | map(.conclusion)) as $c | if ($c|length)==3 and $c[0]=="failure" and $c[1]=="failure" and $c[2]=="failure" then 3 else 0 end' || echo 0)
+          if [ "${FAILS:-0}" -ge 1 ]; then
+            echo "3 consecutive failed runs; stopping chain to avoid a loop"
             exit 0
           fi
           gh workflow run pretrain.yml -R "$GITHUB_REPOSITORY" \

@@ -782,12 +782,12 @@ def main():
 
     status_path = os.path.join(a.workdir, "pretrain_status.json")
     last_status = [0.0]
-    last_eval = [None, None, {}]
+    last_eval_state = [None, None, {}]
     last_metrics = {"eval_ce": None, "eval_ppl": None, "fact": None}
 
     def do_eval(st, prefix=""):
         ce, ppl, per = eval_windows(model, eval_set, vocab)
-        last_eval[0], last_eval[1], last_eval[2] = ce, ppl, per
+        last_eval_state[0], last_eval_state[1], last_eval_state[2] = ce, ppl, per
         if not per:
             log("%sEVAL step=%d tokens=%d ce=%.4f ppl=%.2f (no heldout)" % (
                 prefix, st, tokens_seen, ce, ppl))
@@ -801,7 +801,7 @@ def main():
     steps_this_run = 0
     last_loss = None
     last_save = time.time()
-    last_eval = -10 ** 9
+    last_eval_step = -10 ** 9
     last_sample = -10 ** 9
     exhausted = False
     stop_reason = "running"
@@ -809,9 +809,9 @@ def main():
 
     def status_payload(st, ce=None, ppl=None, per=None):
         elapsed = max(1e-6, time.time() - t_run)
-        ce = last_eval[0] if ce is None else ce
-        ppl = last_eval[1] if ppl is None else ppl
-        per = last_eval[2] if per is None else per
+        ce = last_eval_state[0] if ce is None else ce
+        ppl = last_eval_state[1] if ppl is None else ppl
+        per = last_eval_state[2] if per is None else per
         return {
             "updated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "step": int(st),
@@ -920,10 +920,10 @@ def main():
                 ",".join("%s:%d" % (k, v) for k, v in sorted(used.items()))))
             maybe_upload_status()
 
-        if step - last_eval >= a.eval_every:
+        if step - last_eval_step >= a.eval_every:
             ce, ppl, per = do_eval(step)
             last_metrics.update({"eval_ce": ce, "eval_ppl": ppl})
-            last_eval = step
+            last_eval_step = step
             maybe_upload_status(ce=ce, ppl=ppl, per=per)
 
         if a.sample_every and step - last_sample >= a.sample_every:
