@@ -1,0 +1,53 @@
+name: Kern pretrain watchdog (auto-resume)
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: kern-pretrain-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resume pretrain if the self-chain is idle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${{ vars.PRETRAIN_CHAIN }}" = "off" ]; then
+            echo "PRETRAIN_CHAIN=off; watchdog idle"
+            exit 0
+          fi
+          if [ -f blockmoe/STOP ] || [ -f blockmoe/PRETRAIN_STOP ]; then
+            echo "STOP marker present; watchdog idle"
+            exit 0
+          fi
+          gh --version >/dev/null
+          ACTIVE=$(gh run list -R "$GITHUB_REPOSITORY" -w pretrain.yml -L 10 \
+                   --json status \
+                   -q '[.[] | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="requested" or .status=="pending")] | length')
+          echo "active pretrain runs: ${ACTIVE:-0}"
+          if [ "${ACTIVE:-0}" -gt 0 ]; then
+            echo "pretrain already running/queued; nothing to do"
+            exit 0
+          fi
+          FAILS=$(gh run list -R "$GITHUB_REPOSITORY" -w pretrain.yml -L 5 \
+                  --json status,conclusion \
+                  -q '([.[] | select(.status=="completed")][0:3] | map(.conclusion)) as $c | if ($c|length)==3 and $c[0]=="failure" and $c[1]=="failure" and $c[2]=="failure" then 1 else 0 end' || echo 0)
+          if [ "${FAILS:-0}" -ge 1 ]; then
+            echo "3 consecutive failed pretrain runs; not auto-resuming to avoid a loop"
+            exit 0
+          fi
+          gh workflow run pretrain.yml -R "$GITHUB_REPOSITORY" \
+            -f max_seconds=19800 -f max_steps=0
+          echo "dispatched next pretrain block"
