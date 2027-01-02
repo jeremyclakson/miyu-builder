@@ -1,0 +1,110 @@
+name: Data factory (training materials)
+
+run-name: Data factory [${{ inputs.source }}]
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "Material source"
+        required: true
+        default: "fineweb_edu"
+        type: choice
+        options:
+          - fineweb_edu
+          - openwebtext
+          - wikipedia
+          - finemath
+          - code
+          - books
+          - pubmed
+          - qa
+      max_seconds:
+        description: "Processing time budget in seconds (leave headroom before 6h job limit)"
+        required: false
+        default: "18000"
+      run_tokens:
+        description: "Max new tokens this job (0=unlimited)"
+        required: false
+        default: "60000000"
+      shard_tokens:
+        description: "Max tokens per uploaded shard"
+        required: false
+        default: "25000000"
+      reset_state:
+        description: "Reset this source cursor/state (true/false)"
+        required: false
+        default: "false"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: data-factory-${{ inputs.source }}
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: pip install --quiet requests tokenizers==0.23.3 pyarrow
+
+      - name: Collect and store shard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          EXTRA=""
+          if [ "${{ inputs.reset_state }}" = "true" ]; then EXTRA="--reset-state"; fi
+          python blockmoe/data_factory.py \
+            --source "${{ inputs.source }}" \
+            --max-seconds "${{ inputs.max_seconds }}" \
+            --run-tokens "${{ inputs.run_tokens }}" \
+            --shard-tokens "${{ inputs.shard_tokens }}" \
+            --result-file "$RUNNER_TEMP/data_result.json" \
+            $EXTRA
+
+      - name: Upload run summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-result-${{ inputs.source }}-${{ github.run_id }}
+          path: ${{ runner.temp }}/data_result.json
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Chain next job
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAX_SECONDS: ${{ inputs.max_seconds }}
+          RUN_TOKENS: ${{ inputs.run_tokens }}
+          SHARD_TOKENS: ${{ inputs.shard_tokens }}
+          CHAIN_OFF: ${{ vars.DATA_FACTORY_CHAIN }}
+        run: |
+          if [ "$CHAIN_OFF" = "off" ]; then echo "chain off"; exit 0; fi
+          python - <<'PY'
+          import json, os, subprocess
+          p = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "data_result.json")
+          res = json.load(open(p))
+          print("result:", json.dumps(res, ensure_ascii=False))
+          if res.get("exhausted"):
+              print("source exhausted; not chaining")
+              raise SystemExit(0)
+          src = res["source"]
+          cmd = ["gh", "workflow", "run", "data_factory.yml",
+                 "-R", os.environ["GITHUB_REPOSITORY"],
+                 "-f", "source=" + src,
+                 "-f", "max_seconds=" + os.environ.get("MAX_SECONDS", "18000"),
+                 "-f", "run_tokens=" + os.environ.get("RUN_TOKENS", "60000000"),
+                 "-f", "shard_tokens=" + os.environ.get("SHARD_TOKENS", "25000000")]
+          subprocess.check_call(cmd)
+          print("dispatched next run for", src)
+          PY
