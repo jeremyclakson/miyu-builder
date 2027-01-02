@@ -784,8 +784,14 @@ def main():
         p = min(1.0, float(st - a.warmup_steps) / max(1, total_steps_target - a.warmup_steps))
         return a.lr * (0.1 + 0.9 * 0.5 * (1.0 + math.cos(math.pi * p)))
 
+    status_path = os.path.join(a.workdir, "pretrain_status.json")
+    last_status = [0.0]
+    last_eval = [None, None, {}]
+    last_metrics = {"eval_ce": None, "eval_ppl": None, "fact": None}
+
     def do_eval(st, prefix=""):
         ce, ppl, per = eval_windows(model, eval_set, vocab)
+        last_eval[0], last_eval[1], last_eval[2] = ce, ppl, per
         if not per:
             log("%sEVAL step=%d tokens=%d ce=%.4f ppl=%.2f (no heldout)" % (
                 prefix, st, tokens_seen, ce, ppl))
@@ -794,10 +800,6 @@ def main():
             prefix, st, tokens_seen, ce, ppl,
             ",".join("%s:%.3f" % (k, v) for k, v in sorted(per.items()))))
         return ce, ppl, per
-
-    status_path = os.path.join(a.workdir, "pretrain_status.json")
-    last_status = [0.0]
-    last_metrics = {"eval_ce": None, "eval_ppl": None, "fact": None}
     t_run = time.time()
     tokens_at_start = tokens_seen
     steps_this_run = 0
@@ -811,6 +813,9 @@ def main():
 
     def status_payload(st, ce=None, ppl=None, per=None):
         elapsed = max(1e-6, time.time() - t_run)
+        ce = last_eval[0] if ce is None else ce
+        ppl = last_eval[1] if ppl is None else ppl
+        per = last_eval[2] if per is None else per
         return {
             "updated_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "step": int(st),
@@ -917,6 +922,7 @@ def main():
                 step, tokens_seen, last_loss, lr,
                 (tokens_seen - tokens_at_start) / el, el,
                 ",".join("%s:%d" % (k, v) for k, v in sorted(used.items()))))
+            maybe_upload_status()
 
         if step - last_eval >= a.eval_every:
             ce, ppl, per = do_eval(step)
