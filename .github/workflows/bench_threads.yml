@@ -1,0 +1,34 @@
+name: Kern pretrain thread sweep (2 runners)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kern-bench-threads
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "tokenizers==0.23.3" requests numpy
+      - name: Interleaved thread-count sweep
+        run: |
+          set -euo pipefail
+          cd blockmoe
+          python -u bench_threads.py 2>&1 | tee bench_threads.log
