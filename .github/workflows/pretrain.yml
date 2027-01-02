@@ -1,0 +1,93 @@
+name: Kern pretrain (24h chained, GitHub Actions CPU)
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_seconds:
+        description: 'seconds for this 6h block (default 19800 = 5.5h)'
+        required: false
+        default: '19800'
+      max_steps:
+        description: '0 = unlimited; small value for smoke test'
+        required: false
+        default: '0'
+
+permissions:
+  actions: write
+  contents: write
+
+concurrency:
+  group: kern-pretrain
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "tokenizers==0.23.3" requests numpy
+
+      - name: Train on kern-data-latest (resumable, 6h block)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MAX_SECONDS: ${{ github.event.inputs.max_seconds }}
+          MAX_STEPS: ${{ github.event.inputs.max_steps }}
+        run: |
+          set -euo pipefail
+          cd blockmoe
+          python -u kern_pretrain.py \
+            --max-seconds "${MAX_SECONDS:-19800}" \
+            --max-steps "${MAX_STEPS:-0}" \
+            --result-file "$RUNNER_TEMP/pretrain_result.json" \
+            2>&1 | tee pretrain.log
+          cat "$RUNNER_TEMP/pretrain_result.json"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pretrain-log
+          retention-days: 7
+          path: |
+            blockmoe/pretrain.log
+            blockmoe/.pretrain_work/pretrain_status.json
+          if-no-files-found: warn
+
+      - name: Chain next 6h block (24h continuous)
+        if: always() && !cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          if [ "${{ vars.PRETRAIN_CHAIN }}" = "off" ]; then
+            echo "PRETRAIN_CHAIN=off; not chaining"
+            exit 0
+          fi
+          if [ -f blockmoe/STOP ] || [ -f blockmoe/PRETRAIN_STOP ]; then
+            echo "STOP marker present; not chaining"
+            exit 0
+          fi
+          RES="$RUNNER_TEMP/pretrain_result.json"
+          if [ -f "$RES" ]; then
+            EXH=$(python -c "import json,sys; d=json.load(open(sys.argv[1],encoding='utf-8')); print('true' if d.get('exhausted') else 'false')" "$RES")
+            echo "result: $(cat "$RES")"
+            if [ "$EXH" = "true" ]; then
+              echo "token target reached / sources exhausted; stopping chain"
+              exit 0
+            fi
+          fi
+          FAILS=$(gh run list -R "$GITHUB_REPOSITORY" -w pretrain.yml -L 5 --json conclusion \
+                  -q '[.[] | select(.conclusion=="failure")] | length' || echo 0)
+          if [ "${FAILS:-0}" -ge 3 ]; then
+            echo "3 failed runs in recent history; stopping chain to avoid a loop"
+            exit 0
+          fi
+          gh workflow run pretrain.yml -R "$GITHUB_REPOSITORY" \
+            -f max_seconds=19800 -f max_steps=0
+          echo "dispatched next 6h block"
