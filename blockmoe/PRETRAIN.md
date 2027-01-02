@@ -40,7 +40,7 @@
 - checkpoint 先以带 step 的新文件名上传成功，再删除旧文件（防止上传中断丢最新权重）
 - 每个 job `max_seconds=19800`（5.5h），workflow job timeout 6h；正常结束后若未达 token 目标、未失败 3 次、未出现 STOP，则自动 dispatch 下一块
 - 停止方式：把仓库变量 `PRETRAIN_CHAIN` 设为 `off`，或提交 `blockmoe/PRETRAIN_STOP` / `blockmoe/STOP`
-- 兜底看门狗：`.github/workflows/pretrain_watchdog.yml` 每 30 分钟 cron 检查一次；若 `pretrain.yml` 没有 in_progress/queued/waiting/pending 的运行且未停链、最近 3 个 completed run 不是全失败，就自动 dispatch 下一块。这样即使某次 job 被 runner 直接掐掉、自链步骤没机会执行，最多 30 分钟内也会被拉起来。已用 workflow_dispatch 实测：active=1 时正确跳过，不重复启动。注意本机 OpenCode 的定时检查在关机后不会运行，但 GitHub 上的这个 watchdog 不依赖本机。
+- 兜底看门狗：`.github/workflows/pretrain_watchdog.yml` 在 pretrain workflow `completed`（`workflow_run` 事件）以及每 30 分钟 cron 时检查；若 `pretrain.yml` 没有 in_progress/queued/waiting/pending 的运行且未停链、最近 3 个 completed run 不是全失败，就自动 dispatch 下一块。workflow_run 提供完成即恢复，cron 提供兜底；在检查前 sleep 15s 让正常自链先创建下一块。已用 workflow_dispatch 实测：active=1 时正确跳过，不重复启动。注意：截至 13:55 UTC 尚未看到该 workflow 的 schedule 运行（同 repo 的 data_watchdog schedule 只在 10:28 UTC 出现过一次），因此不能只依赖 cron；workflow_run 是更可靠的事件兜底。本机 OpenCode 定时检查关机后不会运行，与 GitHub watchdog 无关。
 
 ## 实测 smoke（2027-01-02 04:08–04:10 UTC，run 53246213250）
 
@@ -59,22 +59,24 @@
   - AMD EPYC 7763：1 线程 852 / 2 线程 **1614** / 3 线程 1436 / 4 线程 1308 tok/s
 - 结论：AMD EPYC runner 上 4 vCPU 是 2 物理核 + SMT，4 线程比 2 线程慢 12–19%；Intel 上 2 线程只慢约 4%、4 线程最快。已给 `kern_pretrain.py` 加 `--threads`（默认 0 自动：CPU 名含 AMD 且 >=2 核用 2 线程，否则用 `cpu_count()`），并在启动日志/status/result 记录 `cpu`、`threads` 和 `timing_s`（data/train/eval/save/status 分项）。
 - 其他实测（AMD 环境）：`torch.autocast(bfloat16)` 约 55 tok/s（EPYC 无 AVX512-BF16/AMX，软件仿真，禁用）；fused AdamW、batch 8/16/32/64 无明显提升；`torch.compile` 纯 step 约 +3.5%，但首次编译耗时数分钟且改动风险大，暂不采用；224 个 holdout 窗口 forward-only eval 约 10s（折合每 200 步约 3% 开销）。
-- 尚未确认的部分：当前 5.5h 块的实际 data/tokenization、checkpoint 上传/状态上传占比，需等新版 `timing_s` 在下一块实测；纯 step 之外的调度/存储开销不算“已到极致”。
+- timing 实测（第二块，Intel Xeon Platinum 8573C，4 线程）：累计 elapsed 13,775s 中 train 13,174.2s（95.6%）、eval 306.0s（2.2%，约每 200 步一次）、status 上传 133.9s（1.0%）、save/upload 102.1s（0.7%）、data 43.7s（0.3%）；纯训练 step 吞吐约 2891 tok/s，端到端 2765 tok/s。剩余可优化空间主要是监控类开销（约 4.4%）；可把 status 120s→300s、eval 200→400/500 步、save 1800→3600s，但会牺牲监控分辨率和故障恢复粒度，暂不改。
 
-## 运行现状（2027-01-02 08:17 UTC 实测）
+## 第一个 5.5h 块实测（run 53248578234，2027-01-02 04:31:42–10:02:48 UTC，已成功完成）
 
-- 当前 run：`53248578234`，2027-01-02 04:31:42Z 启动，in_progress；`max_seconds=19800`（约 10:02Z 结束当前 6h 块），成功且未 exhausted 会自动 dispatch 下一块（`PRETRAIN_CHAIN=on`）
-- 断点：`kern-pretrain-latest` / `kern_pretrain_step00007300.pt`（167,377,915 bytes，08:02:50Z 上传；每 1800s 保存并替换旧文件，只保留最新）
-- status（08:17:01Z，`pretrain-status.json`）：
-  - step **7800**，tokens_seen **23,961,600**（本轮 23,955,456；从 seed baseline 30660 起算的新数据 token 账本）
-  - 本轮端到端吞吐 **1777.3 tok/s**（13,478.3s；含 eval/保存/上传开销）
-  - loss 3.3737，lr 2.999e-4
-  - 固定 holdout CE **4.0870** / ppl **59.562**（seed 初始 5.3356 / 207.6，smoke 2 步后 5.3117 / 202.7）
-  - 分源 holdout CE：fineweb_edu 4.4019 / openwebtext 4.5031 / wikipedia 4.5357 / finemath 4.8224 / code 2.2531 / books 4.4371 / pubmed 3.6558
-  - FACT 2/12（未调参候选 NLL 指标，仅作跟踪，不代表能力）
-  - 分源已训 tokens：books 1,929,600 / code 3,584,832 / finemath 1,926,528 / fineweb_edu 5,970,624 / openwebtext 2,872,512 / pubmed 3,319,488 / qa 726,720 / wikipedia 3,631,296
-  - cursors 已顺序推进到各源 shard 2 附近（fineweb_edu [2,3416]、wikipedia [2,371]、pubmed [2,5746] 等；books 因长书整本分词在 [2,13]）
-- 24h 粗算（按当前 1777 tok/s，实际随队列/开销浮动）：约 153M tokens/天；每 5.5h 块约 35M tokens。1.97B 全量约需 12–13 天连续跑完。
+- 结果：`stop_reason=time`、`exhausted=false`、elapsed 19,825.8s（5.508h），step **11501**，tokens_seen **35,331,072**（本块 35,324,928），端到端 **1781.8 tok/s**；最终 loss 3.8405，heldout CE **3.9653** / ppl **52.735**（起点 5.3356 / 207.6）
+- 最终分源 holdout CE：fineweb_edu 4.276 / openwebtext 4.404 / wikipedia 4.385 / finemath 4.740 / code 2.130 / books 4.271 / pubmed 3.551
+- 最终 checkpoint：`kern_pretrain_step00011501.pt`（167,377,915 bytes，10:02:47Z 上传并替换旧文件）；每约 30min 一次 SAVED+upload，SAVED→published 约 6–18s
+- 自动续链验证：10:02:52Z workflow 自动 dispatch 下一块，新 run `53282004072` 于 10:02:52Z 启动、使用 main 最新代码（head 6e972e2e，含 `cpu=`/`threads=`/`timing_s`）；`PRETRAIN_CHAIN=on`。
+- 注意：该块日志显示 04:32:30 initial eval 5.3117 → 10:02:30 final eval 3.9653；期间 FACT 在 2–4/12 波动，生成样本仍不连贯（如 Water boils at → 重复/跑题），只说明 CE 在下降，不代表通用能力。
+
+## 第二块运行现状（2027-01-02 13:53 UTC 实测）
+
+- 当前 run `53282004072`：in_progress，2027-01-02 10:02:52Z 启动；CPU=Intel Xeon Platinum 8573C，threads=4（非 AMD，走 4 线程策略）
+- status：step **23900**，tokens_seen **73,420,800**（本块 38,089,728；累计从 2 步 smoke 之后的新 token），本轮端到端 **2765.1 tok/s**（13,775s）
+- loss 3.9717，lr 2.999e-4；heldout CE **3.7860** / ppl **44.081**（较第一块末 3.9653 继续下降）
+- 分源 holdout CE：fineweb_edu 4.1017 / openwebtext 4.2407 / wikipedia 4.1680 / finemath 4.5778 / code 1.9989 / books 4.0562 / pubmed 3.3590
+- FACT 4/12（仅 NLL 候选跟踪，不当作能力）；checkpoint 最新 `kern_pretrain_step00022851.pt`（13:34:08Z，167,377,915 bytes）
+- 按本块 2765 tok/s 粗算约 239M tokens/天；1.97B 全量约 8–9 天连续跑完（实际随 runner CPU/队列波动）
 - 已修复的关键 bug（写在此防止重犯）：
   1. `SourceStream._fill_pool` 曾关闭 gzip 句柄导致每次 refill 从 shard 第 0 行重读（数据重复/游标错乱）；已保留句柄跨 refill，单元测试验证顺序推进与 resume_line。
   2. heldout eval target dtype int32 报错；已转 long。

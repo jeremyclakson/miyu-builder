@@ -3,6 +3,9 @@ name: Kern pretrain watchdog (auto-resume)
 on:
   schedule:
     - cron: '*/30 * * * *'
+  workflow_run:
+    workflows: ["Kern pretrain (24h chained, GitHub Actions CPU)"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -33,6 +36,8 @@ jobs:
             exit 0
           fi
           gh --version >/dev/null
+          # let a just-finished run's own chain step create the next queued run
+          sleep 15
           ACTIVE=$(gh run list -R "$GITHUB_REPOSITORY" -w pretrain.yml -L 10 \
                    --json status \
                    -q '[.[] | select(.status=="in_progress" or .status=="queued" or .status=="waiting" or .status=="requested" or .status=="pending")] | length')
