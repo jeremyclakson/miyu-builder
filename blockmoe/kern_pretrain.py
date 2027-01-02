@@ -527,8 +527,8 @@ def eval_windows(model, eval_set, vocab):
     per = {}
     with torch.no_grad():
         for src, arr in eval_set.items():
-            xs = torch.from_numpy(arr[:, :-1].copy())
-            ys = torch.from_numpy(arr[:, 1:].copy())
+            xs = torch.from_numpy(arr[:, :-1].copy()).long()
+            ys = torch.from_numpy(arr[:, 1:].copy()).long()
             c_src, n_src = 0.0, 0
             for i in range(0, xs.shape[0], 16):
                 xb = xs[i:i + 16]
