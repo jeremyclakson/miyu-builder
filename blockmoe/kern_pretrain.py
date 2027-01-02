@@ -909,7 +909,7 @@ def main():
         step += 1
         steps_this_run += 1
         tokens_seen += y.numel()
-        last_loss = float(loss)
+        last_loss = float(loss.detach())
 
         if step % a.log_every == 0:
             el = max(1e-6, time.time() - t_run)
